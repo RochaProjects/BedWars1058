@@ -122,7 +122,7 @@ public class BedWars extends JavaPlugin {
     private static Chat chat = new NoChat();
     protected static Level level;
     private static Economy economy;
-    private static final String version = Bukkit.getServer().getClass().getName().split("\\.")[3];
+    private static final String version = detectServerVersion();
     private static String lobbyWorld = "";
     private static boolean shuttingDown = false;
 
@@ -152,7 +152,8 @@ public class BedWars extends JavaPlugin {
             Class.forName("com.destroystokyo.paper.PaperConfig");
             isPaper = true;
         } catch (ClassNotFoundException e) {
-            isPaper = false;
+            // Paper 26.1+ removed the legacy marker class; the target is Paper API.
+            isPaper = "26.3".equals(version);
         }
 
         plugin = this;
@@ -162,7 +163,7 @@ public class BedWars extends JavaPlugin {
         Class supp;
 
         try {
-            supp = Class.forName("com.andrei1058.bedwars.support.version." + version + "." + version);
+            supp = Class.forName(getVersionSupportClassName(version));
         } catch (ClassNotFoundException e) {
             serverSoftwareSupport = false;
             this.getLogger().severe("I can't run on your version: " + version);
@@ -207,6 +208,37 @@ public class BedWars extends JavaPlugin {
         if (getServerType() != ServerType.BUNGEE) {
             signs = new SignsConfig(this, "signs", this.getDataFolder().getPath());
         }
+    }
+
+    private static String detectServerVersion() {
+        String packageName = Bukkit.getServer().getClass().getPackage().getName();
+        String[] packageParts = packageName.split("\\.");
+
+        // Keep the versioned CraftBukkit path for all legacy adapters.
+        if (packageParts.length > 3 && packageParts[3].matches("v\\d+_\\d+_R\\d+")) {
+            return packageParts[3];
+        }
+
+        // Paper 26.1+ no longer exposes a versioned CraftBukkit package.
+        try {
+            Object minecraftVersion = Bukkit.getServer().getClass()
+                    .getMethod("getMinecraftVersion")
+                    .invoke(Bukkit.getServer());
+            if (minecraftVersion instanceof String) {
+                return (String) minecraftVersion;
+            }
+        } catch (ReflectiveOperationException ignored) {
+            // Older server APIs expose the version through their package name.
+        }
+
+        return packageParts.length > 3 ? packageParts[3] : "unknown";
+    }
+
+    private static String getVersionSupportClassName(String serverVersion) {
+        if ("26.3".equals(serverVersion)) {
+            return "com.andrei1058.bedwars.support.version.v26_3.Paper263VersionSupport";
+        }
+        return "com.andrei1058.bedwars.support.version." + serverVersion + "." + serverVersion;
     }
 
     @Override
@@ -505,6 +537,8 @@ public class BedWars extends JavaPlugin {
         // Initialize sidebar manager
         if (SidebarService.init(this)) {
             out.info("Initializing SidebarLib by andrei1058");
+        } else if ("26.3".equals(version)) {
+            out.warning("Could not initialize the Paper 26.3 sidebar provider; BedWars will continue without sidebar display.");
         } else {
             this.getLogger().severe("SidebarLib by andrei1058 does not support your server version");
             Bukkit.getPluginManager().disablePlugin(this);

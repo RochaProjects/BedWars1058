@@ -13,6 +13,7 @@ import com.andrei1058.bedwars.api.sidebar.ISidebar;
 import com.andrei1058.bedwars.api.sidebar.ISidebarService;
 import com.andrei1058.bedwars.metrics.MetricsManager;
 import com.andrei1058.bedwars.sidebar.thread.*;
+import com.andrei1058.bedwars.sidebar.paper263.Paper263SidebarProvider;
 import com.andrei1058.spigot.sidebar.SidebarManager;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -114,10 +115,37 @@ public class SidebarService implements ISidebarService {
     }
 
     private SidebarService() {
-        sidebarHandler = SidebarManager.init();
+        SidebarManager manager = SidebarManager.init();
+        if (manager == null && isUnversionedPaper26()) {
+            manager = SidebarManager.getInstance();
+            if (manager != null) {
+                try {
+                    java.lang.reflect.Field provider = SidebarManager.class.getDeclaredField("sidebarProvider");
+                    provider.setAccessible(true);
+                    provider.set(manager, new Paper263SidebarProvider());
+                } catch (ReflectiveOperationException e) {
+                    Bukkit.getLogger().severe("Could not install the Paper 26.3 Bukkit scoreboard provider: " + e.getMessage());
+                    manager = null;
+                }
+            }
+        }
+        sidebarHandler = manager;
+    }
+
+    private static boolean isUnversionedPaper26() {
+        try {
+            Object version = Bukkit.getServer().getClass().getMethod("getMinecraftVersion").invoke(Bukkit.getServer());
+            return "26.3".equals(version);
+        } catch (ReflectiveOperationException ignored) {
+            return false;
+        }
     }
 
     public void giveSidebar(@NotNull Player player, @Nullable IArena arena, boolean delay) {
+        // The legacy packet providers only cover versioned CraftBukkit packages.
+        // If the Paper 26.3 provider cannot be installed, keep arena and match
+        // logic usable without constructing sidebars through a missing provider.
+        if (sidebarHandler == null) return;
         BwSidebar sidebar = sidebars.getOrDefault(player.getUniqueId(), null);
 
         // check if we might need to remove the existing sidebar

@@ -10,10 +10,10 @@ BedWars is a mini-game where you have to defend your bed and destroy the others.
 Once your bed is destroyed, you cannot respawn.
 
 # System requirements
-This software runs on [Spigot](https://www.spigotmc.org/) and NMS.
-Spigot forks without compiled NMS code are not supported.
-Officially supported servers are [spigot](https://www.spigotmc.org/) and [paper](https://papermc.io/).
-It is required to use **Java 11** or newer.
+The legacy upstream build uses [Spigot](https://www.spigotmc.org/) and NMS.
+This fork's dedicated 26.3 artifact targets [Paper](https://papermc.io/) API
+26.3 or newer and requires **Java 25**. The Maven core still compiles to Java
+11 bytecode, but that does not lower the server runtime requirement.
 
 The internal world restore system is based on zipping and unzipping maps which can become
 heavy if you are still making use of HDDs and you do not have a decent CPU, for a better
@@ -23,6 +23,40 @@ and faster restore system we recommend using one of the following solutions:
 - [AdvancedSlimePaper](https://github.com/InfernalSuite/AdvancedSlimePaper) server jar (**1.20 or newer**)
 
 BedWars1058 will hook into it and do everything for you, no additional configuration is needed.
+
+# Building this fork
+
+This fork now builds a dedicated Paper 26.3 plugin. The BedWars core remains in
+the Maven reactor; the Paper 26.3 `VersionSupport` adapter is compiled with
+Paperweight and merged into the shaded JAR by `scripts/build-paper-26.3.sh`.
+The adapter uses Bukkit/Paper APIs for items, entities, commands, scoreboards,
+and visibility, with Paper's mapped internals where the old API requires them.
+
+The JAR has passed a low-resource startup smoke test on Purpur 26.3 with the
+plugin enabled and SidebarLib initialized. This verifies loading and startup;
+it does not yet verify a configured arena or a complete match. A follow-up boot
+with copies of the existing worlds and BedWars configuration currently stops
+inside Paper's world-storage migration: the `world` copy has conflicting
+`raids.dat` files. The original worlds remain untouched. Resolve that migration
+on the disposable copy before evaluating arena startup. TNT resistance,
+BedWars item tags, and utility entities have been ported in the 26.3 adapter;
+optional reset plugins and full game-flow behavior still need runtime checks.
+
+The SidebarLib artifacts named by this fork are no longer available from their
+configured Maven repository. Bootstrap the pinned upstream source before running
+the reactor build. The bootstrap needs network access and installs artifacts in
+the local Maven repository:
+
+```sh
+./scripts/bootstrap-sidebarlib.sh
+./scripts/build-paper-26.3.sh
+```
+
+Paper 26.3 requires Java 25 to run ([Paper setup requirements](https://docs.papermc.io/paper/getting-started/)).
+The final artifact is `bedwars-plugin/target/bedwars-plugin-26.3-SNAPSHOT.jar`.
+It declares `api-version: 26.3` and therefore targets Paper 26.3 or newer; the
+older version adapters remain in the JAR but are not a promise of support for
+older servers from this build.
 
 # Pre-made setups and community add-ons
 
