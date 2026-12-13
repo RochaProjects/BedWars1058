@@ -34,11 +34,12 @@ and visibility, with Paper's mapped internals where the old API requires them.
 
 The JAR has passed a low-resource startup smoke test on Purpur 26.3 with the
 plugin enabled and SidebarLib initialized. This verifies loading and startup;
-it does not yet verify a configured arena or a complete match. A follow-up boot
-with copies of the existing worlds and BedWars configuration currently stops
-inside Paper's world-storage migration: the `world` copy has conflicting
-`raids.dat` files. The original worlds remain untouched. Resolve that migration
-on the disposable copy before evaluating arena startup. TNT resistance,
+it does not yet verify a complete match. A follow-up boot with copies of the
+existing worlds and BedWars configuration succeeded after preserving a
+conflicting `raids.dat` only inside the disposable copy. BedWars enabled,
+initialized the sidebar, and loaded both configured arenas; the original
+worlds remain untouched. Player join and full game-flow checks are still
+pending. TNT resistance,
 BedWars item tags, and utility entities have been ported in the 26.3 adapter;
 optional reset plugins and full game-flow behavior still need runtime checks.
 
