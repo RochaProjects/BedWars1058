@@ -36,10 +36,14 @@ The JAR has passed a low-resource startup smoke test on Purpur 26.3 with the
 plugin enabled and SidebarLib initialized. This verifies loading and startup;
 it does not yet verify a complete match. A follow-up boot with copies of the
 existing worlds and BedWars configuration succeeded after preserving a
-conflicting `raids.dat` only inside the disposable copy. BedWars enabled,
-initialized the sidebar, and loaded both configured arenas; the original
-worlds remain untouched. Player join and full game-flow checks are still
-pending. TNT resistance,
+conflicting `raids.dat` only inside the disposable copy. The plugin now
+resolves Paper 26.1+ dimension folders, imports legacy world ZIPs without
+losing their `level.dat`, filters player state from map snapshots, and refuses
+to enable arenas whose dimension has no region files. Purpur 26.3 imported the
+lobby and both configured arenas under `world/dimensions/minecraft/` (21, 4,
+and 26 region files respectively), with no duplicate map directories left at
+the test server root. The original worlds remain untouched. Player join, GUI
+use, and full game-flow checks are still pending. TNT resistance,
 BedWars item tags, and utility entities have been ported in the 26.3 adapter;
 optional reset plugins and full game-flow behavior still need runtime checks.
 

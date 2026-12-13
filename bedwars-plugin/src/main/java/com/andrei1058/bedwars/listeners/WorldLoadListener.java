@@ -22,6 +22,8 @@ package com.andrei1058.bedwars.listeners;
 
 import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.arena.Arena;
+import com.andrei1058.bedwars.maprestore.internal.WorldStorage;
+import com.andrei1058.bedwars.BedWars;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.WorldLoadEvent;
@@ -34,6 +36,17 @@ public class WorldLoadListener implements Listener {
     public void onLoad(WorldLoadEvent e) {
         for (IArena a : new LinkedList<>(Arena.getEnableQueue())) {
             if (a.getWorldName().equalsIgnoreCase(e.getWorld().getName())) {
+                if (WorldStorage.usesDimensionStorage() && !WorldStorage.hasRegionFiles(WorldStorage.getWorldFolder(a.getWorldName()))) {
+                    BedWars.plugin.getLogger().severe("Refusing to enable arena " + a.getArenaName()
+                            + ": Paper dimension " + e.getWorld().getName() + " has no region files. Check the map restore path.");
+                    Arena.getEnableQueue().remove(a);
+                    if (!Arena.getEnableQueue().isEmpty()) {
+                        IArena next = Arena.getEnableQueue().getFirst();
+                        BedWars.getAPI().getRestoreAdapter().onEnable(next);
+                        BedWars.plugin.getLogger().info("Loading arena: " + next.getWorldName());
+                    }
+                    return;
+                }
                 a.init(e.getWorld());
                 return;
             }

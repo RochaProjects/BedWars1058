@@ -26,8 +26,6 @@ import com.andrei1058.bedwars.api.configuration.ConfigPath;
 import com.andrei1058.bedwars.api.server.ISetupSession;
 import com.andrei1058.bedwars.api.server.RestoreAdapter;
 import com.andrei1058.bedwars.api.server.ServerType;
-import com.andrei1058.bedwars.api.util.FileUtil;
-import com.andrei1058.bedwars.api.util.ZipFileUtil;
 import com.andrei1058.bedwars.arena.Arena;
 import com.andrei1058.bedwars.arena.VoidChunkGenerator;
 import com.andrei1058.bedwars.maprestore.internal.files.WorldZipper;
@@ -37,9 +35,15 @@ import org.bukkit.plugin.Plugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import static com.andrei1058.bedwars.BedWars.config;
 import static com.andrei1058.bedwars.BedWars.plugin;
@@ -50,6 +54,11 @@ public class InternalAdapter extends RestoreAdapter {
     public static File backupFolder = new File(BedWars.plugin.getDataFolder() + "/Cache");
     public InternalAdapter(Plugin plugin) {
         super(plugin);
+    }
+
+    /** Restores a cached world for the configured lobby before players join. */
+    public static void restoreWorldBackup(File backup, String worldName) throws IOException {
+        new InternalAdapter(BedWars.plugin).installWorldBackup(backup, worldName);
     }
 
     @Override
@@ -63,22 +72,19 @@ public class InternalAdapter extends RestoreAdapter {
                 return;
             }
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-                File bf = new File(backupFolder, a.getArenaName() + ".zip"), af = new File(Bukkit.getWorldContainer(), a.getArenaName());
-                if (bf.exists()) {
-                    FileUtil.delete(af);
+                File bf = new File(backupFolder, a.getArenaName() + ".zip");
+                File source = WorldStorage.getExistingWorldFolder(a.getWorldName());
+                if (!bf.exists() && source.exists()) {
+                    new WorldZipper(a.getArenaName(), true);
                 }
 
-                if (!bf.exists()) {
-                    new WorldZipper(a.getArenaName(), true);
-                } else {
+                if (bf.isFile()) {
                     try {
-                        ZipFileUtil.unzipFileIntoDirectory(bf, new File(Bukkit.getWorldContainer(), a.getWorldName()));
+                        installWorldBackup(bf, a.getWorldName());
                     } catch (IOException e) {
-                        e.printStackTrace();
+                        throw new IllegalStateException("Could not restore BedWars arena world " + a.getWorldName(), e);
                     }
                 }
-
-                deleteWorldTrash(a.getWorldName());
 
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     WorldCreator wc = new WorldCreator(a.getWorldName());
@@ -135,13 +141,17 @@ public class InternalAdapter extends RestoreAdapter {
     @Override
     public void onSetupSessionStart(ISetupSession s) {
         Bukkit.getScheduler().runTaskAsynchronously(getOwner(), () -> {
-            File bf = new File(backupFolder, s.getWorldName() + ".zip"), af = new File(Bukkit.getWorldContainer(), s.getWorldName());
-            if (bf.exists()) {
-                FileUtil.delete(af);
+            File bf = new File(backupFolder, s.getWorldName() + ".zip");
+            if (!bf.exists() && WorldStorage.getExistingWorldFolder(s.getWorldName()).exists()) {
+                new WorldZipper(s.getWorldName(), true);
+            }
+            if (bf.isFile()) {
                 try {
-                    ZipFileUtil.unzipFileIntoDirectory(bf, new File(Bukkit.getWorldContainer(), s.getWorldName()));
+                    installWorldBackup(bf, s.getWorldName());
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    getOwner().getLogger().severe("Could not restore setup world " + s.getWorldName() + ": " + e.getMessage());
+                    s.close();
+                    return;
                 }
             }
             WorldCreator wc = new WorldCreator(s.getWorldName());
@@ -149,10 +159,11 @@ public class InternalAdapter extends RestoreAdapter {
             wc.generateStructures(false);
             Bukkit.getScheduler().runTask(getOwner(), () -> {
                 try {
-                    File level = new File(Bukkit.getWorldContainer(), s.getWorldName() + "/region");
-                    if (level.exists()) {
+                    boolean hasMap = WorldStorage.hasRegionFiles(WorldStorage.getWorldFolder(s.getWorldName()))
+                            || WorldStorage.hasRegionFiles(WorldStorage.getLegacyWorldFolder(s.getWorldName()));
+                    if (hasMap) {
                         s.getPlayer().sendMessage(ChatColor.GREEN + "Loading " + s.getWorldName() + " from Bukkit worlds container.");
-                        deleteWorldTrash(s.getWorldName());
+                        if (!WorldStorage.usesDimensionStorage()) deleteWorldTrash(s.getWorldName());
                         World w = Bukkit.createWorld(wc);
                         w.setKeepSpawnInMemory(true);
                     } else {
@@ -188,14 +199,17 @@ public class InternalAdapter extends RestoreAdapter {
 
     @Override
     public boolean isWorld(String name) {
-        return new File(Bukkit.getWorldContainer(), name + "/region").exists();
+        return WorldStorage.hasRegionFiles(WorldStorage.getWorldFolder(name))
+                || WorldStorage.hasRegionFiles(WorldStorage.getLegacyWorldFolder(name));
     }
 
     @Override
     public void deleteWorld(String name) {
         Bukkit.getScheduler().runTaskAsynchronously(getOwner(), () -> {
             try {
-                FileUtils.deleteDirectory(new File(Bukkit.getWorldContainer(), name));
+                FileUtils.deleteDirectory(WorldStorage.getWorldFolder(name));
+                File legacy = WorldStorage.getLegacyWorldFolder(name);
+                if (!legacy.equals(WorldStorage.getWorldFolder(name))) FileUtils.deleteDirectory(legacy);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -206,8 +220,11 @@ public class InternalAdapter extends RestoreAdapter {
     public void cloneArena(String name1, String name2) {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
-                FileUtils.copyDirectory(new File(Bukkit.getWorldContainer(), name1), new File(Bukkit.getWorldContainer(), name2));
-                deleteWorldTrash(name2);
+                File source = WorldStorage.getExistingWorldFolder(name1);
+                File destination = WorldStorage.getWorldFolder(name2);
+                FileUtils.deleteDirectory(destination);
+                FileUtils.copyDirectory(source, destination);
+                if (!WorldStorage.usesDimensionStorage()) deleteWorldTrash(name2);
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -216,19 +233,8 @@ public class InternalAdapter extends RestoreAdapter {
 
     @Override
     public List<String> getWorldsList() {
-        List<String> worlds = new ArrayList<>();
-        File dir = Bukkit.getWorldContainer();
-        if (dir.exists()) {
-            File[] fls = dir.listFiles();
-            for (File fl : Objects.requireNonNull(fls)) {
-                if (fl.isDirectory()) {
-                    File dat = new File(fl.getName() + "/region");
-                    if (dat.exists() && !fl.getName().startsWith("bw_temp")) {
-                        worlds.add(fl.getName());
-                    }
-                }
-            }
-        }
+        List<String> worlds = WorldStorage.listWorldNames();
+        worlds.removeIf(name -> name.startsWith("bw_temp"));
         return worlds;
     }
 
@@ -247,7 +253,7 @@ public class InternalAdapter extends RestoreAdapter {
             }
 
             // lowerCase arena names - new 1.14 standard
-            File folder, newName;
+            File newName;
 
             List<File> toRemove = new ArrayList<>(), toAdd = new ArrayList<>();
             for (File file : files) {
@@ -260,14 +266,19 @@ public class InternalAdapter extends RestoreAdapter {
                         toAdd.add(newName);
                         toRemove.add(file);
                     }
-                    folder = new File(plugin.getServer().getWorldContainer(), file.getName().replace(".yml", ""));
-                    if (folder.exists()) {
-                        if (!folder.getName().equals(folder.getName().toLowerCase())) {
-                            if (!folder.renameTo(new File(plugin.getServer().getWorldContainer().getPath() + "/" + folder.getName().toLowerCase()))) {
-                                BedWars.plugin.getLogger().severe("Could not rename " + folder.getName() + " folder to " + folder.getName().toLowerCase() + "! Please do it manually!");
-                                toRemove.add(file);
-                                return;
+                    String oldWorldName = file.getName().replace(".yml", "");
+                    String newWorldName = oldWorldName.toLowerCase();
+                    File oldWorldFolder = WorldStorage.getExistingWorldFolder(oldWorldName);
+                    File newWorldFolder = WorldStorage.getWorldFolder(newWorldName);
+                    if (oldWorldFolder.exists() && !oldWorldFolder.equals(newWorldFolder)) {
+                        try {
+                            if (newWorldFolder.exists()) {
+                                throw new IOException("Target world folder already exists: " + newWorldFolder);
                             }
+                            FileUtils.moveDirectory(oldWorldFolder, newWorldFolder);
+                        } catch (IOException e) {
+                            BedWars.plugin.getLogger().severe("Could not move " + oldWorldFolder + " to " + newWorldFolder + ": " + e.getMessage());
+                            return;
                         }
                     }
                 }
@@ -280,15 +291,8 @@ public class InternalAdapter extends RestoreAdapter {
             files.addAll(toAdd);
         }
         Bukkit.getScheduler().runTaskAsynchronously(getOwner(), () -> {
-            File[] files = Bukkit.getWorldContainer().listFiles();
-            if (files != null) {
-                for (File f : files) {
-                    if (f != null && f.isDirectory()) {
-                        if (f.getName().contains("bw_temp_")) {
-                            deleteWorld(f.getName());
-                        }
-                    }
-                }
+            for (String worldName : WorldStorage.listWorldNames()) {
+                if (worldName.contains("bw_temp_")) deleteWorld(worldName);
             }
         });
     }
@@ -311,5 +315,73 @@ public class InternalAdapter extends RestoreAdapter {
                 }
             }
         }
+    }
+
+    /**
+     * Restores legacy Paper worlds through Paper's importer and already migrated
+     * worlds directly into their dimension directory.
+     */
+    private void installWorldBackup(File backup, String worldName) throws IOException {
+        File legacyFolder = WorldStorage.getLegacyWorldFolder(worldName);
+        if (!WorldStorage.usesDimensionStorage()) {
+            FileUtils.deleteDirectory(legacyFolder);
+            extractWorldArchive(backup, legacyFolder);
+            deleteWorldTrash(worldName);
+            return;
+        }
+
+        File dimensionFolder = WorldStorage.getWorldFolder(worldName);
+        FileUtils.deleteDirectory(dimensionFolder);
+        if (isDimensionArchive(backup)) {
+            extractWorldArchive(backup, dimensionFolder);
+            if (!legacyFolder.equals(dimensionFolder)) FileUtils.deleteDirectory(legacyFolder);
+        } else {
+            // Keep level.dat: Paper needs it to import this legacy folder into
+            // <level>/dimensions/<namespace>/<key> during WorldCreator load.
+            FileUtils.deleteDirectory(legacyFolder);
+            extractWorldArchive(backup, legacyFolder);
+        }
+    }
+
+    private boolean isDimensionArchive(File archive) throws IOException {
+        try (ZipFile zip = new ZipFile(archive)) {
+            return zip.getEntry("level.dat") == null && zip.getEntry("level.dat_old") == null;
+        }
+    }
+
+    private void extractWorldArchive(File archive, File destination) throws IOException {
+        Path root = destination.toPath().toAbsolutePath().normalize();
+        Files.createDirectories(root);
+        try (ZipFile zip = new ZipFile(archive)) {
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                String entryName = entry.getName().replace('\\', '/');
+                if (isPlayerDataPath(entryName) || entryName.endsWith("/session.lock") || "session.lock".equals(entryName)) {
+                    continue;
+                }
+
+                Path output = root.resolve(entryName).normalize();
+                if (!output.startsWith(root)) {
+                    throw new IOException("Unsafe path in BedWars world backup: " + entryName);
+                }
+                if (entry.isDirectory()) {
+                    Files.createDirectories(output);
+                    continue;
+                }
+                Files.createDirectories(output.getParent());
+                try (java.io.InputStream input = zip.getInputStream(entry)) {
+                    Files.copy(input, output, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    private boolean isPlayerDataPath(String path) {
+        String first = path;
+        int slash = path.indexOf('/');
+        if (slash >= 0) first = path.substring(0, slash);
+        return "playerdata".equalsIgnoreCase(first) || "players".equalsIgnoreCase(first)
+                || "advancements".equalsIgnoreCase(first) || "stats".equalsIgnoreCase(first);
     }
 }

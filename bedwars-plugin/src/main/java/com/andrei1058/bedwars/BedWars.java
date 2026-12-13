@@ -62,6 +62,7 @@ import com.andrei1058.bedwars.lobbysocket.ArenaSocket;
 import com.andrei1058.bedwars.lobbysocket.LoadedUsersCleaner;
 import com.andrei1058.bedwars.lobbysocket.SendTask;
 import com.andrei1058.bedwars.maprestore.internal.InternalAdapter;
+import com.andrei1058.bedwars.maprestore.internal.WorldStorage;
 import com.andrei1058.bedwars.metrics.MetricsManager;
 import com.andrei1058.bedwars.money.internal.MoneyListeners;
 import com.andrei1058.bedwars.shop.ShopManager;
@@ -281,13 +282,29 @@ public class BedWars extends JavaPlugin {
         if (getServerType() == ServerType.MULTIARENA)
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (!config.getLobbyWorldName().isEmpty()) {
-                    if (Bukkit.getWorld(config.getLobbyWorldName()) == null && new File(Bukkit.getWorldContainer(), config.getLobbyWorldName() + "/level.dat").exists()) {
-                        if (!config.getLobbyWorldName().equalsIgnoreCase(Bukkit.getServer().getWorlds().get(0).getName())) {
+                    String lobbyName = config.getLobbyWorldName();
+                    boolean lobbyMapExists = WorldStorage.hasRegionFiles(WorldStorage.getWorldFolder(lobbyName))
+                            || WorldStorage.hasRegionFiles(WorldStorage.getLegacyWorldFolder(lobbyName));
+                    if (Bukkit.getWorld(lobbyName) == null && !lobbyMapExists && WorldStorage.usesDimensionStorage()) {
+                        File lobbyBackup = new File(InternalAdapter.backupFolder, lobbyName + ".zip");
+                        if (lobbyBackup.isFile()) {
+                            try {
+                                plugin.getLogger().info("Restoring lobby world " + lobbyName + " from BedWars cache.");
+                                InternalAdapter.restoreWorldBackup(lobbyBackup, lobbyName);
+                                lobbyMapExists = WorldStorage.hasRegionFiles(WorldStorage.getWorldFolder(lobbyName))
+                                        || WorldStorage.hasRegionFiles(WorldStorage.getLegacyWorldFolder(lobbyName));
+                            } catch (java.io.IOException e) {
+                                plugin.getLogger().log(java.util.logging.Level.SEVERE, "Could not restore lobby world " + lobbyName, e);
+                            }
+                        }
+                    }
+                    if (Bukkit.getWorld(lobbyName) == null && lobbyMapExists) {
+                        if (!lobbyName.equalsIgnoreCase(Bukkit.getServer().getWorlds().get(0).getName())) {
                             Bukkit.getScheduler().runTaskLater(this, () -> {
-                                Bukkit.createWorld(new WorldCreator(config.getLobbyWorldName()));
+                                Bukkit.createWorld(new WorldCreator(lobbyName));
 
-                                if (Bukkit.getWorld(config.getLobbyWorldName()) != null) {
-                                    Bukkit.getScheduler().runTaskLater(plugin, () -> Objects.requireNonNull(Bukkit.getWorld(config.getLobbyWorldName()))
+                                if (Bukkit.getWorld(lobbyName) != null) {
+                                    Bukkit.getScheduler().runTaskLater(plugin, () -> Objects.requireNonNull(Bukkit.getWorld(lobbyName))
                                             .getEntities().stream().filter(e -> e instanceof Monster).forEach(Entity::remove), 20L);
                                 }
                             }, 100L);
@@ -295,7 +312,7 @@ public class BedWars extends JavaPlugin {
                     }
                     Location l = config.getConfigLoc("lobbyLoc");
                     if (l != null) {
-                        World w = Bukkit.getWorld(config.getLobbyWorldName());
+                        World w = Bukkit.getWorld(lobbyName);
                         if (w != null) {
                             w.setSpawnLocation(l.getBlockX(), l.getBlockY(), l.getBlockZ());
                         }

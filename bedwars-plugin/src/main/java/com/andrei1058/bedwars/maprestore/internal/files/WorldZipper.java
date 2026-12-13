@@ -22,8 +22,7 @@ package com.andrei1058.bedwars.maprestore.internal.files;
 
 import com.andrei1058.bedwars.api.util.ZipFileUtil;
 import com.andrei1058.bedwars.maprestore.internal.InternalAdapter;
-import org.bukkit.Bukkit;
-
+import com.andrei1058.bedwars.maprestore.internal.WorldStorage;
 import java.io.File;
 import java.io.IOException;
 
@@ -55,8 +54,7 @@ public class WorldZipper {
     }
 
     private File getWorldFolder() {
-        File worldContainer = Bukkit.getWorldContainer();
-        return new File(worldContainer, worldName);
+        return WorldStorage.getExistingWorldFolder(worldName);
     }
 
     private File getBackupFile() {
