@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 
 public class Hindi extends Language {
     public Hindi() {
-        super(BedWars.plugin, "hi");
+        super(BedWars.plugin, "hi", BedWars.getBedWarsDataFolder());
 
         YamlConfiguration yml = getYml();
         yml.options().copyDefaults(true);

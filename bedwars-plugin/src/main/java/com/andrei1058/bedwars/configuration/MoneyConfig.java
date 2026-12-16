@@ -8,7 +8,7 @@ public class MoneyConfig extends ConfigManager {
     public static MoneyConfig money;
 
     private MoneyConfig() {
-        super ( BedWars.plugin, "rewards", BedWars.plugin.getDataFolder ().toString () );
+        super ( BedWars.plugin, "rewards", BedWars.getBedWarsDataFolder().getPath() );
     }
 
     /**

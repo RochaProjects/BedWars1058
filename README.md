@@ -46,6 +46,18 @@ the test server root. The original worlds remain untouched. Player join, GUI
 use, and full game-flow checks are still pending. TNT resistance,
 BedWars item tags, and utility entities have been ported in the 26.3 adapter;
 optional reset plugins and full game-flow behavior still need runtime checks.
+A repeated boot from the imported dimension directories loaded both arenas
+again. The adapter also recognizes the custom invisibility effect used by the
+default shop potion and converts copied item metadata when creating player
+heads. A disposable-server probe verified utility mobs select enemy-team
+targets, and an isolated reset restored a deliberately changed arena block
+from its cached world backup. Projectile detection covers thrown potions,
+experience bottles, and wind charges. Respawn visibility now respects arena
+membership, render distance, respawn sessions, spectators, and armor hidden
+by invisibility; this still needs a two-player session test. Potion consumption
+and GUI rendering also need a player-session test. Tinted glass is left
+unchanged by team-color conversion, matching the prior adapter; the reset
+check is not a full match-cycle test.
 
 The SidebarLib artifacts named by this fork are no longer available from their
 configured Maven repository. Bootstrap the pinned upstream source before running
@@ -57,8 +69,32 @@ the local Maven repository:
 ./scripts/build-paper-26.3.sh
 ```
 
+For focused runtime checks of potion and projectile detection/tags, sword and
+axe damage, copied player-head metadata, block recoloring, utility-mob
+targeting, cached arena reset, and configured TNT resistance for end stone and
+glass variants, build
+`paper-26.3/build/adapter-probe/Paper263AdapterProbe.jar` with
+`cd paper-26.3 && ./gradlew adapterProbeJar`. Install that probe only in a
+disposable Paper 26.3 server with BedWars1058; it logs a failure on any
+assertion and a success line when the checks pass. The resistance checks
+inspect configured block values; they do not simulate an in-game explosion.
+The reset probe changes a block only in the disposable test world, then invokes
+the normal arena restart and confirms the cached snapshot restores it.
+
 Paper 26.3 requires Java 25 to run ([Paper setup requirements](https://docs.papermc.io/paper/getting-started/)).
-The final artifact is `bedwars-plugin/target/bedwars-plugin-26.3-SNAPSHOT.jar`.
+The final artifact is `bedwars-plugin/target/BedWarsAndMinigames.jar`.
+It still registers as `BedWars1058` in Bukkit to retain compatibility with the
+existing plugin identity. When loaded from AuraEssentials' `Extencoes` folder,
+BedWars data is stored in
+`plugins/AuraEssentials/Extencoes/data/BedWarsAndMinigames/BedWars1058`, while
+the embedded `rocha-minigames` extension uses
+`plugins/AuraEssentials/Extencoes/data/BedWarsAndMinigames/RochaMinigames`.
+The JAR marker declares these paths; no `plugins/BedWars1058` link is created.
+The internal
+RochaMinigames module is packaged
+inside this same JAR and exposes `/rmg` to list loaded BedWars arenas. When
+AuraEssentials is installed, the module registers as the `rocha-minigames`
+Aura extension; otherwise it runs as a BedWars module for isolated testing.
 It declares `api-version: 26.3` and therefore targets Paper 26.3 or newer; the
 older version adapters remain in the JAR but are not a promise of support for
 older servers from this build.

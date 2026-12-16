@@ -1,0 +1,29 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "": 0,
+        "": 0
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "rpai:font/dialog_bb105d30/dialog_bedwarsandminigames_loja_aldeao_background.png",
+      "ascent": 7,
+      "height": 211,
+      "chars": [
+        ""
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "rpai:font/dialog_bb105d30/dialog_bedwarsandminigames_loja_aldeao_tile_r0c1.png",
+      "ascent": 7,
+      "height": 211,
+      "chars": [
+        ""
+      ]
+    }
+  ]
+}

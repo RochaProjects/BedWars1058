@@ -474,12 +474,33 @@ public class BedWarsTeam implements ITeam {
      * Equip a player with default armor
      */
     public void sendArmor(Player p) {
-        if (p.getInventory().getHelmet() == null) p.getInventory().setHelmet(createArmor(Material.LEATHER_HELMET));
-        if (p.getInventory().getChestplate() == null)
+        if (p == null) return;
+        boolean updated = false;
+        ItemStack helmet = p.getInventory().getHelmet();
+        if (isMissingOrTeamLeather(helmet, Material.LEATHER_HELMET)) {
+            p.getInventory().setHelmet(createArmor(Material.LEATHER_HELMET));
+            updated = true;
+        }
+        ItemStack chestplate = p.getInventory().getChestplate();
+        if (isMissingOrTeamLeather(chestplate, Material.LEATHER_CHESTPLATE)) {
             p.getInventory().setChestplate(createArmor(Material.LEATHER_CHESTPLATE));
-        if (p.getInventory().getLeggings() == null)
+            updated = true;
+        }
+        ItemStack leggings = p.getInventory().getLeggings();
+        if (isMissingOrTeamLeather(leggings, Material.LEATHER_LEGGINGS)) {
             p.getInventory().setLeggings(createArmor(Material.LEATHER_LEGGINGS));
-        if (p.getInventory().getBoots() == null) p.getInventory().setBoots(createArmor(Material.LEATHER_BOOTS));
+            updated = true;
+        }
+        ItemStack boots = p.getInventory().getBoots();
+        if (isMissingOrTeamLeather(boots, Material.LEATHER_BOOTS)) {
+            p.getInventory().setBoots(createArmor(Material.LEATHER_BOOTS));
+            updated = true;
+        }
+        if (updated) p.updateInventory();
+    }
+
+    private boolean isMissingOrTeamLeather(ItemStack item, Material expectedLeather) {
+        return item == null || item.getType() == Material.AIR || item.getType() == expectedLeather;
     }
 
     @Override

@@ -1,0 +1,5 @@
+name: Paper263AdapterProbe
+version: 1.0
+main: com.andrei1058.bedwars.support.version.v26_3.Paper263AdapterProbe
+api-version: '26.3'
+depend: [BedWars1058]

@@ -118,6 +118,13 @@
             </exclusions>
         </dependency>
         <dependency>
+            <groupId>org.geysermc</groupId>
+            <artifactId>floodgate-spigot</artifactId>
+            <version>local</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/libs/floodgate-spigot.jar</systemPath>
+        </dependency>
+        <dependency>
             <groupId>net.milkbowl.vault</groupId>
             <artifactId>VaultAPI</artifactId>
             <version>1.7</version>
@@ -342,12 +349,23 @@
     </dependencies>
 
     <build>
+        <finalName>BedWarsAndMinigames</finalName>
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
                 <includes>
                     <include>plugin.yml</include>
+                    <include>aura-embedded-plugin.properties</include>
+                    <include>rocha-minigames.yml</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>drawn/**</include>
+                    <include>defaults/**</include>
                 </includes>
             </resource>
         </resources>

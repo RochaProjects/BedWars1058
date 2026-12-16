@@ -124,7 +124,7 @@ public class ShopCache {
             cc.giveItems(Bukkit.getPlayer(player), getShopCache(player), arena);
         }
 
-        public void upgrade(int slot) {
+        public void upgrade(int slot, boolean updateInventory) {
             tier++;
             Player p = Bukkit.getPlayer(player);
             for (ItemStack i : p.getInventory().getContents()) {
@@ -134,8 +134,10 @@ public class ShopCache {
                     p.getInventory().remove(i);
                 }
             }
-            updateItem(slot, p);
-            p.updateInventory();
+            if (updateInventory) {
+                updateItem(slot, p);
+                p.updateInventory();
+            }
         }
 
         public void updateItem(int slot, Player p) {
@@ -179,14 +181,20 @@ public class ShopCache {
      * Add it if not found
      */
     public void upgradeCachedItem(CategoryContent cc, int slot) {
+        upgradeCachedItem(cc, slot, true);
+    }
+
+    public void upgradeCachedItem(CategoryContent cc, int slot, boolean updateInventory) {
         CachedItem ci = getCachedItem(cc.getIdentifier());
         if (ci == null) {
             ci = new CachedItem(cc);
-            ci.updateItem(slot, Bukkit.getPlayer(player));
+            if (updateInventory) {
+                ci.updateItem(slot, Bukkit.getPlayer(player));
+            }
         } else {
             if (cc.getContentTiers().size() > ci.getTier()) {
                 BedWars.debug("Cached item upgrade for " + cc.getIdentifier() + " player " + player);
-                ci.upgrade(slot);
+                ci.upgrade(slot, updateInventory);
             }
         }
     }

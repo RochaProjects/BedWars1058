@@ -274,6 +274,10 @@ public class SidebarService implements ISidebarService {
         }
     }
 
+    public void removePlayerTabs(@NotNull Player player) {
+        this.sidebars.values().forEach(sidebar -> sidebar.removePlayerTab(player));
+    }
+
     public static SidebarService getInstance() {
         return instance;
     }

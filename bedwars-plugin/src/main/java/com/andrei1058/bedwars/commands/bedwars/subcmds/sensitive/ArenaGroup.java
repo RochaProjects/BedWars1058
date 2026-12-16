@@ -114,12 +114,12 @@ public class ArenaGroup extends SubCommand {
             }
             if (config.getYml().get(ConfigPath.GENERAL_CONFIGURATION_ARENA_GROUPS) != null) {
                 if (config.getYml().getStringList(ConfigPath.GENERAL_CONFIGURATION_ARENA_GROUPS).contains(args[2])) {
-                    File arena = new File(plugin.getDataFolder(), "/Arenas/" + args[1] + ".yml");
+                    File arena = new File(BedWars.getBedWarsDataFolder(), "/Arenas/" + args[1] + ".yml");
                     if (!arena.exists()) {
                         p.sendMessage("§c▪ §7Arena " + args[1] + " doesn't exist!");
                         return true;
                     }
-                    ArenaConfig cm = new ArenaConfig(BedWars.plugin, args[1], plugin.getDataFolder().getPath() + "/Arenas");
+                    ArenaConfig cm = new ArenaConfig(BedWars.plugin, args[1], BedWars.getBedWarsDataFolder().getPath() + "/Arenas");
                     cm.set("group", args[2]);
                     if (Arena.getArenaByName(args[1]) != null) {
                         Arena.getArenaByName(args[1]).setGroup(args[2]);

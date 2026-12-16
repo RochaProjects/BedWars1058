@@ -21,6 +21,7 @@
 package com.andrei1058.bedwars.upgrades.menu;
 
 import com.andrei1058.bedwars.BedWars;
+import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.api.arena.team.ITeam;
 import com.andrei1058.bedwars.api.configuration.ConfigPath;
 import com.andrei1058.bedwars.api.events.upgrades.UpgradeBuyEvent;
@@ -128,57 +129,71 @@ public class MenuUpgrade implements MenuContent, TeamUpgrade {
 
     @Override
     public void onClick(Player player, ClickType clickType, ITeam team) {
-        int tier = -1;
-        if (team.getTeamUpgradeTiers().containsKey(getName())) {
-            tier = team.getTeamUpgradeTiers().get(getName());
+        purchase(player, team, true, true);
+    }
+
+    public UpgradeTier getNextTier(ITeam team) {
+        int currentTier = team.getTeamUpgradeTiers().getOrDefault(getName(), -1);
+        int nextTier = currentTier + 1;
+        return nextTier < tiers.size() ? tiers.get(nextTier) : null;
+    }
+
+    public boolean purchaseFromDialog(Player player, ITeam team) {
+        return purchase(player, team, false, false);
+    }
+
+    private boolean purchase(Player player, ITeam team, boolean updateInventory, boolean closeOnFailure) {
+        UpgradeTier ut = getNextTier(team);
+        if (ut == null) return false;
+
+        int money = UpgradesManager.getMoney(player, ut.getCurrency());
+        if (money < ut.getCost()) {
+            Sounds.playSound(ConfigPath.SOUNDS_INSUFF_MONEY, player);
+            player.sendMessage(Language.getMsg(player, Messages.SHOP_INSUFFICIENT_MONEY)
+                    .replace("{currency}", UpgradesManager.getCurrencyMsg(player, ut))
+                    .replace("{amount}", String.valueOf(ut.getCost() - money)));
+            if (closeOnFailure) player.closeInventory();
+            return false;
         }
-        UpgradeTier ut;
-        if (getTiers().size() - 1 > tier) {
-            ut = getTiers().get(tier + 1);
 
-            int money = UpgradesManager.getMoney(player, ut.getCurrency());
-            if (money < ut.getCost()) {
-                Sounds.playSound(ConfigPath.SOUNDS_INSUFF_MONEY, player);
-                player.sendMessage(Language.getMsg(player, Messages.SHOP_INSUFFICIENT_MONEY)
-                        .replace("{currency}", UpgradesManager.getCurrencyMsg(player, ut))
-                        .replace("{amount}", String.valueOf(ut.getCost() - money)));
-                player.closeInventory();
-                return;
-            }
+        UpgradeBuyEvent event = new UpgradeBuyEvent(this, player, team);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return false;
 
-            final UpgradeBuyEvent event;
-            Bukkit.getPluginManager().callEvent(event = new UpgradeBuyEvent(this, player, team));
-            if(event.isCancelled()) return;
-            
-            if (ut.getCurrency() == Material.AIR) {
-                BedWars.getEconomy().buyAction(player, ut.getCost());
-            } else {
-                BedWars.getAPI().getShopUtil().takeMoney(player, ut.getCurrency(), ut.getCost());
-            }
-
-            if (team.getTeamUpgradeTiers().containsKey(getName())) {
-                team.getTeamUpgradeTiers().replace(getName(), team.getTeamUpgradeTiers().get(getName()) + 1);
-            } else {
-                team.getTeamUpgradeTiers().put(getName(), 0);
-            }
-            Sounds.playSound(ConfigPath.SOUNDS_BOUGHT, player);
-            for (UpgradeAction a : ut.getUpgradeActions()) {
-                a.onBuy(player, team);
-            }
-
-            for (Player p1 : team.getMembers()) {
-                p1.sendMessage(Language.getMsg(p1, Messages.UPGRADES_UPGRADE_BOUGHT_CHAT).replace("{playername}", player.getName()).replace("{player}", player.getDisplayName()).replace("{upgradeName}",
-                        ChatColor.stripColor(Language.getMsg(p1, Messages.UPGRADES_UPGRADE_TIER_ITEM_NAME.replace("{name}", getName()
-                                .replace("upgrade-", "")).replace("{tier}", ut.getName())))).replace("{color}", ""));
-            }
-
-            ImmutableMap<Integer, MenuContent> menuContentBySlot = UpgradesManager.getMenuForArena(Arena.getArenaByPlayer(player)).getMenuContentBySlot();
-            Inventory inv = player.getOpenInventory().getTopInventory();
-            for (Map.Entry<Integer, MenuContent> entry : menuContentBySlot.entrySet()) {
-                inv.setItem(entry.getKey(), entry.getValue().getDisplayItem(player, team));
-            }
-
+        if (ut.getCurrency() == Material.AIR) {
+            BedWars.getEconomy().buyAction(player, ut.getCost());
+        } else {
+            BedWars.getAPI().getShopUtil().takeMoney(player, ut.getCurrency(), ut.getCost());
         }
+
+        team.getTeamUpgradeTiers().put(getName(), team.getTeamUpgradeTiers().getOrDefault(getName(), -1) + 1);
+        Sounds.playSound(ConfigPath.SOUNDS_BOUGHT, player);
+        for (UpgradeAction action : ut.getUpgradeActions()) {
+            action.onBuy(player, team);
+        }
+
+        for (Player member : team.getMembers()) {
+            member.sendMessage(Language.getMsg(member, Messages.UPGRADES_UPGRADE_BOUGHT_CHAT)
+                    .replace("{playername}", player.getName())
+                    .replace("{player}", player.getDisplayName())
+                    .replace("{upgradeName}", ChatColor.stripColor(Language.getMsg(member,
+                            Messages.UPGRADES_UPGRADE_TIER_ITEM_NAME.replace("{name}", getName()
+                                    .replace("upgrade-", "")).replace("{tier}", ut.getName()))))
+                    .replace("{color}", ""));
+        }
+
+        if (updateInventory && UpgradesManager.isWatchingUpgrades(player.getUniqueId())) {
+            IArena arena = Arena.getArenaByPlayer(player);
+            if (arena != null) {
+                ImmutableMap<Integer, MenuContent> contents =
+                        UpgradesManager.getMenuForArena(arena).getMenuContentBySlot();
+                Inventory inventory = player.getOpenInventory().getTopInventory();
+                for (Map.Entry<Integer, MenuContent> entry : contents.entrySet()) {
+                    inventory.setItem(entry.getKey(), entry.getValue().getDisplayItem(player, team));
+                }
+            }
+        }
+        return true;
     }
 
     /**

@@ -27,6 +27,7 @@ import com.andrei1058.bedwars.api.server.ServerType;
 import com.andrei1058.bedwars.arena.Arena;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -35,6 +36,10 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.weather.WeatherChangeEvent;
+import org.bukkit.event.world.WorldLoadEvent;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 
 import static com.andrei1058.bedwars.BedWars.*;
 
@@ -46,6 +51,66 @@ public class HungerWeatherSpawn implements Listener {
     public HungerWeatherSpawn() {
         hungerWaiting = config.getYml().getBoolean(ConfigPath.GENERAL_CONFIGURATION_HUNGER_WAITING);
         hungerIngame = config.getYml().getBoolean(ConfigPath.GENERAL_CONFIGURATION_HUNGER_INGAME);
+        Bukkit.getScheduler().runTask(plugin,
+                () -> applyLobbyWorldRules(Bukkit.getWorld(getLobbyWorld())));
+    }
+
+    @EventHandler
+    public void onWorldLoad(WorldLoadEvent event) {
+        applyLobbyWorldRules(event.getWorld());
+    }
+
+    private void applyLobbyWorldRules(World world) {
+        if (world == null || getServerType() != ServerType.MULTIARENA
+                || !world.getName().equalsIgnoreCase(getLobbyWorld())) {
+            return;
+        }
+        boolean disableMobSpawning = config.getYml().getBoolean(ConfigPath.LOBBY_DISABLE_MOB_SPAWNING, true);
+        boolean disableDaylightCycle = config.getYml().getBoolean(ConfigPath.LOBBY_DISABLE_DAYLIGHT_CYCLE, true);
+        boolean disableFireTick = config.getYml().getBoolean(ConfigPath.LOBBY_DISABLE_FIRE_TICK, true);
+        boolean disableRandomTicks = config.getYml().getBoolean(ConfigPath.LOBBY_DISABLE_RANDOM_TICKS, true);
+        boolean mobRuleSet = setGameRule(world, "DO_MOB_SPAWNING",
+                "doMobSpawning", !disableMobSpawning);
+        boolean daylightRuleSet = setGameRule(world, "DO_DAYLIGHT_CYCLE",
+                "doDaylightCycle", !disableDaylightCycle);
+        boolean fireRuleSet = setGameRule(world, "DO_FIRE_TICK",
+                "doFireTick", !disableFireTick);
+        boolean randomTickRuleSet = setGameRule(world, "RANDOM_TICK_SPEED",
+                "randomTickSpeed", disableRandomTicks ? 0 : 3);
+        if (disableDaylightCycle) {
+            world.setTime(1000L);
+        }
+        if (!mobRuleSet || !daylightRuleSet || !fireRuleSet || !randomTickRuleSet) {
+            plugin.getLogger().warning("Nao foi possivel aplicar todas as regras do lobby BedWars em "
+                    + world.getName() + ": mob-spawning=" + mobRuleSet
+                    + ", daylight-cycle=" + daylightRuleSet
+                    + ", fire-tick=" + fireRuleSet
+                    + ", random-ticks=" + randomTickRuleSet + ".");
+        } else {
+            plugin.getLogger().info("Regras do lobby BedWars em " + world.getName()
+                    + ": mob-spawning=" + !disableMobSpawning
+                    + ", daylight-cycle=" + !disableDaylightCycle
+                    + ", fire-tick=" + !disableFireTick
+                    + ", random-ticks=" + (disableRandomTicks ? 0 : 3) + ".");
+        }
+    }
+
+    private boolean setGameRule(World world, String ruleConstant, String legacyName, Object value) {
+        try {
+            Class<?> gameRuleType = Class.forName("org.bukkit.GameRule", false, World.class.getClassLoader());
+            Object gameRule = gameRuleType.getField(ruleConstant).get(null);
+            Method setter = World.class.getMethod("setGameRule", gameRuleType, Object.class);
+            if (Boolean.TRUE.equals(setter.invoke(world, gameRule, value))) {
+                return true;
+            }
+        } catch (ClassNotFoundException | NoSuchFieldException | NoSuchMethodException ex) {
+            return world.setGameRuleValue(legacyName, String.valueOf(value));
+        } catch (IllegalAccessException | InvocationTargetException ex) {
+            plugin.getLogger().warning("Falha ao configurar " + legacyName + " no lobby BedWars: "
+                    + ex.getMessage());
+            return false;
+        }
+        return world.setGameRuleValue(legacyName, String.valueOf(value));
     }
 
     @EventHandler
@@ -57,9 +122,13 @@ public class HungerWeatherSpawn implements Listener {
         // Dont cancel hunger for shared mode outside of arena
         if(arena == null && getServerType() == ServerType.SHARED) return;
 
-        // Cancel hunger in MULTIARENA lobby
+        // Cancel hunger in MULTIARENA lobby only; other worlds keep vanilla hunger.
         if(arena == null) {
-            e.setCancelled(true);
+            if (getServerType() == ServerType.BUNGEE
+                    || (getServerType() == ServerType.MULTIARENA
+                        && player.getWorld().getName().equalsIgnoreCase(getLobbyWorld()))) {
+                e.setCancelled(true);
+            }
             return;
         }
 
@@ -88,8 +157,15 @@ public class HungerWeatherSpawn implements Listener {
                 if (Arena.getArenaByIdentifier(e.getWorld().getName()) != null) {
                     e.setCancelled(true);
                 }
-            } else {
+            } else if (getServerType() == ServerType.BUNGEE) {
                 e.setCancelled(true);
+            } else {
+                // MULTIARENA: block rain only in the lobby and arena worlds.
+                String worldName = e.getWorld().getName();
+                if (worldName.equalsIgnoreCase(getLobbyWorld())
+                        || Arena.getArenaByIdentifier(worldName) != null) {
+                    e.setCancelled(true);
+                }
             }
         }
     }
@@ -99,7 +175,9 @@ public class HungerWeatherSpawn implements Listener {
     public void onCreatureSpawn(CreatureSpawnEvent e) {
         if (e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.CUSTOM) {
             if (getServerType() != ServerType.BUNGEE) {
-                if (Arena.getArenaByIdentifier(e.getEntity().getWorld().getName()) != null) {
+                if ((getServerType() == ServerType.MULTIARENA
+                        && e.getEntity().getWorld().getName().equalsIgnoreCase(getLobbyWorld()))
+                        || Arena.getArenaByIdentifier(e.getEntity().getWorld().getName()) != null) {
                     e.setCancelled(true);
                 }
             } else {

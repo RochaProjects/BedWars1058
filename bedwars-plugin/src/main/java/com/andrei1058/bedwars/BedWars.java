@@ -65,6 +65,8 @@ import com.andrei1058.bedwars.maprestore.internal.InternalAdapter;
 import com.andrei1058.bedwars.maprestore.internal.WorldStorage;
 import com.andrei1058.bedwars.metrics.MetricsManager;
 import com.andrei1058.bedwars.money.internal.MoneyListeners;
+import com.andrei1058.bedwars.rocha.RochaMinigamesModule;
+import com.andrei1058.bedwars.rocha.SnowIslandsModes;
 import com.andrei1058.bedwars.shop.ShopManager;
 import com.andrei1058.bedwars.sidebar.*;
 import com.andrei1058.bedwars.stats.StatsManager;
@@ -100,9 +102,16 @@ import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 @SuppressWarnings({"WeakerAccess", "CallToPrintStackTrace"})
 public class BedWars extends JavaPlugin {
@@ -126,6 +135,7 @@ public class BedWars extends JavaPlugin {
     private static final String version = detectServerVersion();
     private static String lobbyWorld = "";
     private static boolean shuttingDown = false;
+    private RochaMinigamesModule rochaMinigamesModule;
 
     public static ArenaManager arenaManager = new ArenaManager();
 
@@ -135,6 +145,7 @@ public class BedWars extends JavaPlugin {
     private boolean serverSoftwareSupport = true;
 
     private static com.andrei1058.bedwars.api.BedWars api;
+    private static File bedWarsDataFolder;
 
     @Override
     public void onLoad() {
@@ -158,6 +169,11 @@ public class BedWars extends JavaPlugin {
         }
 
         plugin = this;
+        bedWarsDataFolder = resolveBedWarsDataFolder();
+        if (bedWarsDataFolder == null) {
+            serverSoftwareSupport = false;
+            return;
+        }
 
         /* Load version support */
         //noinspection rawtypes
@@ -204,11 +220,69 @@ public class BedWars extends JavaPlugin {
 
         config = new MainConfig(this, "config");
 
-        generators = new GeneratorsConfig(this, "generators", this.getDataFolder().getPath());
+        generators = new GeneratorsConfig(this, "generators", getBedWarsDataFolder().getPath());
         // Initialize signs config after the main config
         if (getServerType() != ServerType.BUNGEE) {
-            signs = new SignsConfig(this, "signs", this.getDataFolder().getPath());
+            signs = new SignsConfig(this, "signs", getBedWarsDataFolder().getPath());
         }
+    }
+
+    private File resolveBedWarsDataFolder() {
+        File pluginJar = getFile();
+        File extensionFolder = pluginJar.getParentFile();
+        if (extensionFolder == null || !"Extencoes".equalsIgnoreCase(extensionFolder.getName())) {
+            return getDataFolder();
+        }
+
+        try (JarFile jar = new JarFile(pluginJar)) {
+            JarEntry marker = jar.getJarEntry("aura-embedded-plugin.properties");
+            if (marker == null) return getDataFolder();
+            Properties properties = new Properties();
+            try (InputStream input = jar.getInputStream(marker)) {
+                properties.load(new java.io.InputStreamReader(input, StandardCharsets.UTF_8));
+            }
+
+            String configuredPath = properties.getProperty("pluginDataFolderName", "").trim();
+            if (configuredPath.isBlank()) {
+                throw new IOException("pluginDataFolderName ausente no marcador Aura.");
+            }
+            Path dataRoot = extensionFolder.toPath().resolve("data").toAbsolutePath().normalize();
+            Path dataPath = dataRoot.resolve(configuredPath).normalize();
+            if (!dataPath.startsWith(dataRoot) || dataPath.equals(dataRoot)) {
+                throw new IOException("pluginDataFolderName aponta para fora da pasta de dados Aura.");
+            }
+            Files.createDirectories(dataPath);
+            getLogger().info("Dados BedWars configurados em " + dataPath + ".");
+            return dataPath.toFile();
+        } catch (IOException ex) {
+            getLogger().log(java.util.logging.Level.SEVERE,
+                    "Nao foi possivel resolver a pasta de dados BedWars do marcador Aura.", ex);
+            return null;
+        }
+    }
+
+    public static File getBedWarsDataFolder() {
+        if (bedWarsDataFolder != null) return bedWarsDataFolder;
+        if (plugin == null) {
+            throw new IllegalStateException("A pasta de dados foi solicitada antes da inicializacao do plugin.");
+        }
+        return plugin.getDataFolder();
+    }
+
+    public static boolean isLazyArenaWorldLoadingEnabled() {
+        return config != null
+                && config.getYml().getBoolean("minigames.dynamic-worlds.enabled", true)
+                && getServerType() == ServerType.MULTIARENA
+                && !autoscale;
+    }
+
+    public static boolean openMinigamesMenu(org.bukkit.entity.Player player) {
+        return plugin != null && plugin.rochaMinigamesModule != null
+                && plugin.rochaMinigamesModule.openMinigamesMenu(player);
+    }
+
+    public RochaMinigamesModule getRochaMinigamesModule() {
+        return rochaMinigamesModule;
     }
 
     private static String detectServerVersion() {
@@ -252,9 +326,14 @@ public class BedWars extends JavaPlugin {
         nms.registerVersionListeners();
 
         if (!this.handleWorldAdapter()) {
-            api.setRestoreAdapter(new InternalAdapter(this));
+            RestoreAdapter adapter = new InternalAdapter(this);
+            adapter.setDataFolder(getBedWarsDataFolder());
+            api.setRestoreAdapter(adapter);
             getLogger().info("Using internal world restore system.");
         }
+        SnowIslandsModes.prepare(this);
+
+        new com.andrei1058.bedwars.rocha.ProfileBootstrap(this).run();
 
         /* Register commands */
         nms.registerCommand(mainCmd, new MainCommand(mainCmd));
@@ -568,6 +647,11 @@ public class BedWars extends JavaPlugin {
         // TNT Spoil Feature
         SpoilPlayerTNTFeature.init();
 
+        rochaMinigamesModule = new RochaMinigamesModule(this);
+        if (!rochaMinigamesModule.registerWithAura()) {
+            rochaMinigamesModule.enable();
+        }
+
         // Warn user if current server version support is deprecated
         this.performDeprecationCheck();
     }
@@ -611,6 +695,7 @@ public class BedWars extends JavaPlugin {
             getLogger().info("Loading restore adapter: " + adapterPath + " ...");
 
             RestoreAdapter candidate = (RestoreAdapter) constructor.newInstance(this);
+            candidate.setDataFolder(getBedWarsDataFolder());
             api.setRestoreAdapter(candidate);
             getLogger().info("Hook into " + candidate.getDisplayName() + " as restore adapter.");
             return true;
@@ -626,6 +711,7 @@ public class BedWars extends JavaPlugin {
             nms.registerCommand("shout", new ShoutCommand("shout"));
         }
         nms.registerCommand("rejoin", new RejoinCommand("rejoin"));
+        nms.registerCommand("reconectar", new RejoinCommand("reconectar"));
         if (!(nms.isBukkitCommandRegistered("leave") && getServerType() == ServerType.BUNGEE)) {
             nms.registerCommand("leave", new LeaveCommand("leave"));
         }
@@ -637,6 +723,13 @@ public class BedWars extends JavaPlugin {
 
     public void onDisable() {
         shuttingDown = true;
+        if (rochaMinigamesModule != null) {
+            if (rochaMinigamesModule.isRegisteredWithAura()) {
+                rochaMinigamesModule.unregisterFromAura();
+            } else {
+                rochaMinigamesModule.disable();
+            }
+        }
         if (!serverSoftwareSupport) return;
         if (getServerType() == ServerType.BUNGEE) {
             ArenaSocket.disable();
@@ -655,7 +748,13 @@ public class BedWars extends JavaPlugin {
 
         api.getRestoreAdapter().convertWorlds();
 
-        File dir = new File(plugin.getDataFolder(), "/Arenas");
+        File dir = new File(getBedWarsDataFolder(), "/Arenas");
+        if (isLazyArenaWorldLoadingEnabled()) {
+            getLogger().info("BedWars arenas will load on demand; idle worlds unload after "
+                    + Math.max(1, config.getYml().getInt("minigames.dynamic-worlds.unload-after-seconds", 20))
+                    + " seconds.");
+            return;
+        }
         if (dir.exists()) {
             List<File> files = new ArrayList<>();
             File[] fls = dir.listFiles();
@@ -797,6 +896,10 @@ public class BedWars extends JavaPlugin {
 
     public static com.andrei1058.bedwars.api.BedWars getAPI() {
         return api;
+    }
+
+    public boolean tryOpenTeamUpgradesDialog(Player player) {
+        return rochaMinigamesModule != null && rochaMinigamesModule.openUpgradesDialog(player);
     }
 
     public static boolean isShuttingDown() {

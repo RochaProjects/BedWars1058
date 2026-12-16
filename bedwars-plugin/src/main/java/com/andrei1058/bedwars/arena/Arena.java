@@ -21,6 +21,7 @@
 package com.andrei1058.bedwars.arena;
 
 import com.andrei1058.bedwars.BedWars;
+import com.andrei1058.bedwars.GameRuleCompat;
 import com.andrei1058.bedwars.api.arena.GameState;
 import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.api.arena.NextEvent;
@@ -211,7 +212,7 @@ public class Arena implements IArena {
             this.worldName = arenaName;
         }
 
-        cm = new ArenaConfig(BedWars.plugin, name, plugin.getDataFolder().getPath() + "/Arenas");
+        cm = new ArenaConfig(BedWars.plugin, name, BedWars.getBedWarsDataFolder().getPath() + "/Arenas");
 
         yml = cm.getYml();
         if (yml.get("Team") == null) {
@@ -300,7 +301,7 @@ public class Arena implements IArena {
                 .forEach(Entity::remove);
         for (String s : getConfig().getList(ConfigPath.ARENA_GAME_RULES)) {
             String[] rule = s.split(":");
-            if (rule.length == 2) world.setGameRuleValue(rule[0], rule[1]);
+            if (rule.length == 2) GameRuleCompat.set(world, rule[0], rule[1]);
         }
         world.setAutoSave(false);
 

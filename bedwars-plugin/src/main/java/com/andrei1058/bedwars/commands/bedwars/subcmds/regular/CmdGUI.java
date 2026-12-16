@@ -48,6 +48,8 @@ public class CmdGUI extends SubCommand {
         Player p = (Player) s;
         if (Arena.getArenaByPlayer(p) != null) return false;
 
+        if (com.andrei1058.bedwars.BedWars.openMinigamesMenu(p)) return true;
+
         String group = "default";
         if (args.length == 1){
             group = args[0];

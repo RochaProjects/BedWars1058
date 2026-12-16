@@ -40,7 +40,7 @@ public class SQLite implements Database {
     private Connection connection;
 
     public SQLite() {
-        File folder = new File(BedWars.plugin.getDataFolder() + "/Cache");
+        File folder = new File(BedWars.getBedWarsDataFolder(), "Cache");
         if (!folder.exists()) {
             if (!folder.mkdir()) {
                 BedWars.plugin.getLogger().severe("Could not create /Cache folder!");

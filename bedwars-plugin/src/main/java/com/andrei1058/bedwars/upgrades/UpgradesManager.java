@@ -41,8 +41,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
 
@@ -65,11 +67,11 @@ public class UpgradesManager {
     }
 
     public static void init() {
-        File oldFile = new File(plugin.getDataFolder(), "/upgrades.yml");
+        File oldFile = new File(BedWars.getBedWarsDataFolder(), "/upgrades.yml");
         //noinspection ResultOfMethodCallIgnored
         oldFile.delete();
 
-        upgrades = new UpgradesConfig("upgrades2", plugin.getDataFolder().getPath());
+        upgrades = new UpgradesConfig("upgrades2", BedWars.getBedWarsDataFolder().getPath());
         String name;
         for (String index : upgrades.getYml().getConfigurationSection("").getKeys(false)) {
             name = index;
@@ -248,7 +250,9 @@ public class UpgradesManager {
         if (getMenuContent(name) != null) return false;
         MenuUpgrade mu = new MenuUpgrade(name);
 
-        for (String s : upgrades.getYml().getConfigurationSection(name).getKeys(false)) {
+        List<String> tierKeys = new ArrayList<>(upgrades.getYml().getConfigurationSection(name).getKeys(false));
+        tierKeys.sort((a, b) -> Integer.compare(tierNumber(a), tierNumber(b)));
+        for (String s : tierKeys) {
             if (!s.startsWith("tier-")) continue;
             if (upgrades.getYml().get(name + "." + s + ".receive") == null) {
                 BedWars.debug("Could not load Upgrade " + name + " tier: " + s + ". Receive not set.");
@@ -274,6 +278,14 @@ public class UpgradesManager {
         BedWars.debug("Registering upgrade: " + name);
         menuContentByName.put(name.toLowerCase(), mu);
         return true;
+    }
+
+    private static int tierNumber(String key) {
+        try {
+            return Integer.parseInt(key.substring("tier-".length()));
+        } catch (Exception e) {
+            return Integer.MAX_VALUE;
+        }
     }
 
     /**

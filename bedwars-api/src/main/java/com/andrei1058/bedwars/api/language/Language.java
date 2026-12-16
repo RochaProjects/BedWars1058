@@ -31,6 +31,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.File;
 import java.util.*;
 
 public class Language extends ConfigManager {
@@ -44,7 +45,11 @@ public class Language extends ConfigManager {
     private String serverIp;
 
     public Language(Plugin plugin, String iso) {
-        super(plugin, "messages_" + iso, plugin.getDataFolder().getPath() + "/Languages");
+        this(plugin, iso, plugin.getDataFolder());
+    }
+
+    public Language(Plugin plugin, String iso, File dataFolder) {
+        super(plugin, "messages_" + iso, new File(dataFolder, "Languages").getPath());
         this.iso = iso;
 
         // replace old placeholders

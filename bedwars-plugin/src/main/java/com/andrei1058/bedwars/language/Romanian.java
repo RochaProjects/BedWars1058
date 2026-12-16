@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 public class Romanian extends Language {
 
     public Romanian() {
-        super(BedWars.plugin, "ro");
+        super(BedWars.plugin, "ro", BedWars.getBedWarsDataFolder());
         YamlConfiguration yml = getYml();
         yml.addDefault(Messages.PREFIX, "");
         yml.addDefault("name", "Română");

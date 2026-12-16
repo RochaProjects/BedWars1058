@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 public class Polish extends Language{
 
     public Polish() {
-        super(BedWars.plugin, "pl");
+        super(BedWars.plugin, "pl", BedWars.getBedWarsDataFolder());
         YamlConfiguration yml = getYml();
         yml.options().header("Polish translation by RarstManPL#0616 and Creper132#7570 Updated by Seriously Not Beluga#0082");
         yml.addDefault(Messages.PREFIX, "");

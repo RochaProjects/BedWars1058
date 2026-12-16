@@ -49,7 +49,18 @@ public class StatsManager {
     public PlayerStats get(UUID uuid) {
         PlayerStats playerStats = stats.get(uuid);
         if (playerStats == null) {
-            throw new IllegalStateException("Trying to get stats data of an unloaded player!");
+            // Stats may be missing when the pre-login listener stored them under a
+            // different UUID (premium UUID swap) or never ran (local/proxy joins).
+            // Load lazily from the database instead of failing every caller.
+            playerStats = BedWars.getRemoteDatabase().fetchStats(uuid);
+            org.bukkit.entity.Player online = Bukkit.getPlayer(uuid);
+            if (online != null) {
+                playerStats.setName(online.getName());
+            }
+            PlayerStats existing = stats.putIfAbsent(uuid, playerStats);
+            if (existing != null) {
+                playerStats = existing;
+            }
         }
         return playerStats;
     }

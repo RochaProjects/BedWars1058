@@ -344,4 +344,8 @@ public class ConfigPath {
 
     public static final String LOBBY_VOID_TELEPORT_ENABLED = "lobby-settings.void-tp";
     public static final String LOBBY_VOID_TELEPORT_HEIGHT = "lobby-settings.void-height";
+    public static final String LOBBY_DISABLE_MOB_SPAWNING = "lobby-settings.disable-mob-spawning";
+    public static final String LOBBY_DISABLE_DAYLIGHT_CYCLE = "lobby-settings.disable-daylight-cycle";
+    public static final String LOBBY_DISABLE_FIRE_TICK = "lobby-settings.disable-fire-tick";
+    public static final String LOBBY_DISABLE_RANDOM_TICKS = "lobby-settings.disable-random-ticks";
 }

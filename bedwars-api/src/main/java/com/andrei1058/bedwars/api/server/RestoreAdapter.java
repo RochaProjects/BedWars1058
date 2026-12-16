@@ -33,12 +33,15 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 public abstract class RestoreAdapter {
 
     private final Plugin plugin;
+    private File dataFolder;
 
     /**
      * @param owner adapter owner.
@@ -52,6 +55,14 @@ public abstract class RestoreAdapter {
      */
     public Plugin getOwner() {
         return plugin;
+    }
+
+    public void setDataFolder(File dataFolder) {
+        this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
+    }
+
+    public File getDataFolder() {
+        return dataFolder == null ? plugin.getDataFolder() : dataFolder;
     }
 
     /**

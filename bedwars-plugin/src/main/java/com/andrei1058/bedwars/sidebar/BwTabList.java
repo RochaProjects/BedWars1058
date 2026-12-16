@@ -498,11 +498,22 @@ public class BwTabList {
      * Clear tab lines from instance.
      */
     public void onSidebarRemoval() {
+        if (sidebar.getHandle() != null) {
+            sidebar.getHandle().removeTabs();
+        }
         sidebar.getHandle().clearLines();
         deployedPerPlayerTabList.clear();
         playerTabIdentifier.clear();
         playerTabIdentifierDuplication.clear();
         teamOrderPrefix.clear();
         teamOrderIndex = 0;
+    }
+
+    public void removePlayerTab(@NotNull Player player) {
+        PlayerTab tab = deployedPerPlayerTabList.remove(player.getUniqueId());
+        if (tab != null && sidebar.getHandle() != null) {
+            sidebar.getHandle().removeTab(tab.getIdentifier());
+        }
+        playerTabIdentifier.remove(player.getUniqueId());
     }
 }

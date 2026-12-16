@@ -72,18 +72,9 @@ public class PlayerDrops {
             dropItems(victim, inventory);
             return true;
         }
-        if (cause.isFinalKill()) {
-            // if is final kill drop items at generator
-            if (victimsTeam != null) {
-                Location dropsLocation = new Location(victim.getWorld(), victimsTeam.getKillDropsLocation().getBlockX(), victimsTeam.getKillDropsLocation().getY(), victimsTeam.getKillDropsLocation().getZ());
-                victim.getEnderChest().forEach(item -> {
-                    if (item != null) {
-                        victim.getWorld().dropItemNaturally(dropsLocation, item);
-                    }
-                });
-                victim.getEnderChest().clear();
-            }
-        }
+        // NOTE: on final kills the ender chest used to be dropped at the team
+        // generator and wiped. That erased player storage on every final kill,
+        // so ender chest contents are now kept untouched.
 
         // victim's inventory
 

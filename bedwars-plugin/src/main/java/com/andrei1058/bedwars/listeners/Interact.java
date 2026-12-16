@@ -21,6 +21,7 @@
 package com.andrei1058.bedwars.listeners;
 
 import com.andrei1058.bedwars.BedWars;
+import com.andrei1058.bedwars.api.arena.GameState;
 import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.api.arena.team.ITeam;
 import com.andrei1058.bedwars.api.configuration.ConfigPath;
@@ -264,7 +265,9 @@ public class Interact implements Listener {
             if (l.getBlockX() == l2.getBlockX() && l.getBlockY() == l2.getBlockY() && l.getBlockZ() == l2.getBlockZ()) {
                 e.setCancelled(true);
             } else if (l.getBlockX() == l3.getBlockX() && l.getBlockY() == l3.getBlockY() && l.getBlockZ() == l3.getBlockZ()) {
-                e.setCancelled(true);
+                if (a.getStatus() != GameState.playing || !a.isPlayer(e.getPlayer())) {
+                    e.setCancelled(true);
+                }
             }
         }
     }

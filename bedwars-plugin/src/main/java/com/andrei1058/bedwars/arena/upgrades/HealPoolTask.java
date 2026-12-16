@@ -9,9 +9,9 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static com.andrei1058.bedwars.BedWars.config;
 import static com.andrei1058.bedwars.BedWars.plugin;
@@ -24,7 +24,7 @@ public class HealPoolTask extends BukkitRunnable {
     private Random r = new Random();
     private Location l;
 
-    private static List<HealPoolTask> healPoolTasks = new ArrayList<>();
+    private static List<HealPoolTask> healPoolTasks = new CopyOnWriteArrayList<>();
 
     public HealPoolTask(ITeam bwt){
         this.bwt = bwt;

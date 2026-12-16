@@ -46,7 +46,7 @@ public class UpgradesConfig extends ConfigManager {
         yml.addDefault("default-upgrades-settings.trap-queue-limit", 3);
 
         if (isFirstTime()) {
-            yml.addDefault("upgrade-swords.tier-1.cost", 4);
+            yml.addDefault("upgrade-swords.tier-1.cost", 2);
             yml.addDefault("upgrade-swords.tier-1.currency", "diamond");
             addDefaultDisplayItem("upgrade-swords.tier-1", "IRON_SWORD", 0, 1, false);
             //noinspection ArraysAsListWithZeroOrOneArgument
@@ -150,6 +150,10 @@ public class UpgradesConfig extends ConfigManager {
             yml.addDefault("separator-back.on-click.console", Arrays.asList(""));
             addDefaultDisplayItem("separator-back", "ARROW", 0, 1, false);
         }
+        yml.addDefault("upgrade-swords.tier-2.currency", "diamond");
+        yml.addDefault("upgrade-swords.tier-2.cost", 4);
+        addDefaultDisplayItem("upgrade-swords.tier-2", "IRON_SWORD", 0, 2, false);
+        yml.addDefault("upgrade-swords.tier-2.receive", Collections.singletonList("enchant-item: DAMAGE_ALL,2,sword"));
         yml.options().copyDefaults(true);
         save();
     }

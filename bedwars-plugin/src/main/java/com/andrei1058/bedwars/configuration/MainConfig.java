@@ -41,7 +41,7 @@ import static com.andrei1058.bedwars.BedWars.getForCurrentVersion;
 public class MainConfig extends ConfigManager {
 
     public MainConfig(Plugin plugin, String name) {
-        super(plugin, name, BedWars.plugin.getDataFolder().getPath());
+        super(plugin, name, BedWars.getBedWarsDataFolder().getPath());
 
         YamlConfiguration yml = getYml();
 
@@ -56,6 +56,22 @@ public class MainConfig extends ConfigManager {
         yml.addDefault(ConfigPath.GENERAL_CHAT_GLOBAL, yml.get("globalChat", false));
         yml.addDefault(ConfigPath.GENERAL_CHAT_FORMATTING, yml.get("formatChat", true));
         yml.addDefault("debug", false);
+        yml.addDefault("minigames.dialogs.enabled", false);
+        yml.addDefault("minigames.dialogs.play.enabled", true);
+        yml.addDefault("minigames.dialogs.shop.enabled", true);
+        yml.addDefault("minigames.dialogs.upgrades.enabled", true);
+        yml.addDefault("minigames.bedrock-forms.enabled", true);
+        yml.addDefault("minigames.bedrock-forms.shop.enabled", true);
+        yml.addDefault("minigames.bedrock-forms.upgrades.enabled", true);
+        yml.addDefault("minigames.bedrock-forms.stats.enabled", true);
+        yml.addDefault("minigames.bedrock-forms.arena-selector.enabled", true);
+        yml.addDefault("minigames.dynamic-worlds.enabled", true);
+        yml.addDefault("minigames.dynamic-worlds.unload-after-seconds", 20);
+        yml.addDefault("minigames.dynamic-worlds.load-timeout-seconds", 60);
+        yml.addDefault("minigames.ffa.world", "minigames");
+        yml.addDefault("minigames.worlds-pack.enabled", true);
+        yml.addDefault("minigames.worlds-pack.url", "");
+        yml.addDefault("minigames.worlds-pack.sha256", "");
         yml.addDefault(ConfigPath.GENERAL_CONFIGURATION_MARK_LEAVE_AS_ABANDON, false);
         // parties category
         yml.addDefault(ConfigPath.GENERAL_ENABLE_PARTY_CMD, true);
@@ -157,15 +173,15 @@ public class MainConfig extends ConfigManager {
         /* Multi-Arena Lobby Command Items */
         saveLobbyCommandItem("stats", "bw stats", false, getForCurrentVersion("SKULL_ITEM", "SKULL_ITEM", "PLAYER_HEAD"), 3, 0);
         saveLobbyCommandItem("arena-selector", "bw gui", true, "CHEST", 5, 4);
-        saveLobbyCommandItem("leave", "bw leave", false, getForCurrentVersion("BED", "BED", "RED_BED"), 0, 8);
+        saveLobbyCommandItem("leave", "sair", false, getForCurrentVersion("BED", "BED", "RED_BED"), 0, 8);
 
         /* Pre Game Command Items */
         savePreGameCommandItem("stats", "bw stats", false, getForCurrentVersion("SKULL_ITEM", "SKULL_ITEM", "PLAYER_HEAD"), 3, 0);
-        savePreGameCommandItem("leave", "bw leave", false, getForCurrentVersion("BED", "BED", "RED_BED"), 0, 8);
+        savePreGameCommandItem("leave", "sair", false, getForCurrentVersion("BED", "BED", "RED_BED"), 0, 8);
 
         /* Spectator Command Items */
         saveSpectatorCommandItem("teleporter", "bw teleporter", false, getForCurrentVersion("SKULL_ITEM", "SKULL_ITEM", "PLAYER_HEAD"), 3, 0);
-        saveSpectatorCommandItem("leave", "bw leave", false, getForCurrentVersion("BED", "BED", "RED_BED"), 0, 8);
+        saveSpectatorCommandItem("leave", "sair", false, getForCurrentVersion("BED", "BED", "RED_BED"), 0, 8);
 
         yml.addDefault(ConfigPath.GENERAL_CONFIGURATION_ARENA_SELECTOR_SETTINGS_SIZE, 27);
         yml.addDefault(ConfigPath.GENERAL_CONFIGURATION_ARENA_SELECTOR_SETTINGS_SHOW_PLAYING, true);
@@ -205,6 +221,10 @@ public class MainConfig extends ConfigManager {
 
         yml.addDefault(ConfigPath.LOBBY_VOID_TELEPORT_ENABLED, true);
         yml.addDefault(ConfigPath.LOBBY_VOID_TELEPORT_HEIGHT, 0);
+        yml.addDefault(ConfigPath.LOBBY_DISABLE_MOB_SPAWNING, true);
+        yml.addDefault(ConfigPath.LOBBY_DISABLE_DAYLIGHT_CYCLE, true);
+        yml.addDefault(ConfigPath.LOBBY_DISABLE_FIRE_TICK, true);
+        yml.addDefault(ConfigPath.LOBBY_DISABLE_RANDOM_TICKS, true);
         yml.addDefault(ConfigPath.GENERAL_GAME_END_SHOW_ELIMINATED, true);
         yml.addDefault(ConfigPath.GENERAL_GAME_END_TELEPORT_ELIMINATED, true);
         yml.addDefault(ConfigPath.GENERAL_GAME_END_CHAT_TOP_STATISTIC, DefaultStatistics.KILLS.toString());
@@ -347,7 +367,7 @@ public class MainConfig extends ConfigManager {
 
         //set default server language
         String whatLang = "en";
-        File[] langs = new File(plugin.getDataFolder(), "/Languages").listFiles();
+        File[] langs = new File(BedWars.getBedWarsDataFolder(), "/Languages").listFiles();
         if (langs != null) {
             for (File f : langs) {
                 if (f.isFile()) {
@@ -356,7 +376,9 @@ public class MainConfig extends ConfigManager {
                         if (lang.equalsIgnoreCase(yml.getString("language"))) {
                             whatLang = f.getName().replace("messages_", "").replace(".yml", "");
                         }
-                        if (Language.getLang(lang) == null) new Language(BedWars.plugin, lang);
+                        if (Language.getLang(lang) == null) {
+                            new Language(BedWars.plugin, lang, BedWars.getBedWarsDataFolder());
+                        }
                     }
                 }
             }

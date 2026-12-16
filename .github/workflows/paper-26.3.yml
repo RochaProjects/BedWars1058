@@ -1,0 +1,42 @@
+name: Paper 26.3 build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Install pinned SidebarLib modules
+        run: ./scripts/bootstrap-sidebarlib.sh
+      - name: Build Paper 26.3 plugin
+        run: ./scripts/build-paper-26.3.sh
+      - name: Compile Paper adapter regression probe
+        working-directory: paper-26.3
+        run: ./gradlew --no-daemon --max-workers=1 adapterProbeJar
+      - name: Verify the assembled plugin
+        run: |
+          plugin_jar=bedwars-plugin/target/BedWarsAndMinigames.jar
+          jar tf "$plugin_jar" | grep -Fx 'plugin.yml'
+          jar tf "$plugin_jar" | grep -Fx 'com/andrei1058/bedwars/support/version/v26_3/Paper263VersionSupport.class'
+          jar tf "$plugin_jar" | grep -Fx 'com/andrei1058/bedwars/rocha/RochaMinigamesModule.class'
+          unzip -p "$plugin_jar" plugin.yml | grep -F "api-version: '26.3'"
+          unzip -p "$plugin_jar" plugin.yml | grep -F '  rmg:'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bedwars-and-minigames-paper-26.3
+          path: bedwars-plugin/target/BedWarsAndMinigames.jar
+          if-no-files-found: error

@@ -31,6 +31,8 @@ import com.andrei1058.bedwars.api.server.ServerType;
 import com.andrei1058.bedwars.arena.Arena;
 import com.andrei1058.bedwars.commands.shout.ShoutCommand;
 import com.andrei1058.bedwars.configuration.Permissions;
+import com.andrei1058.bedwars.levels.LevelGlyphs;
+import com.andrei1058.bedwars.rocha.RochaMinigamesModule;
 import com.andrei1058.bedwars.support.papi.SupportPAPI;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
@@ -64,11 +66,6 @@ public class ChatFormatting implements Listener {
         }
 
         Language language = getPlayerLanguage(p);
-
-        // handle lobby world for multi arena
-        if (getServerType() == ServerType.MULTIARENA && p.getWorld().getName().equalsIgnoreCase(BedWars.getLobbyWorld())) {
-            setRecipients(e, p.getWorld().getPlayers());
-        }
 
         // handle arena chat
         if (Arena.getArenaByPlayer(p) != null) {
@@ -127,8 +124,21 @@ public class ChatFormatting implements Listener {
             return;
         }
 
-        // multi arena lobby chat
-        e.setFormat(parsePHolders(language.m(Messages.FORMATTING_CHAT_LOBBY), p, null));
+        // lobby2 (entryWorld do perfil BedWarsAndMinigames): o AuraEssentials
+        // assume o chat via AsyncChatEvent (canais /l /g, prefixo de rank).
+        // Nao mexer em formato nem recipients aqui.
+        RochaMinigamesModule rocha = BedWars.plugin == null ? null : BedWars.plugin.getRochaMinigamesModule();
+        if (rocha != null && rocha.isProfileEntryWorld(p)) return;
+
+        // Mundos de partida do perfil (minigames, duelos, arenas fora de IArena):
+        // chat local = todo o mundo da partida (cobre a arena inteira).
+        if (rocha != null && rocha.isInProfileWorld(p)) {
+            setRecipients(e, p.getWorld().getPlayers());
+            e.setFormat(parsePHolders(language.m(Messages.FORMATTING_CHAT_LOBBY), p, null));
+            return;
+        }
+
+        // Fora do perfil (survival/overworld): nao aplicar formato BedWars.
     }
 
     private static String parsePHolders(String content, Player player, @Nullable ITeam team) {
@@ -137,6 +147,7 @@ public class ChatFormatting implements Listener {
                 .replace("{vSuffix}", getChatSupport().getSuffix(player))
                 .replace("{playername}", player.getName())
                 .replace("{level}", getLevelSupport().getLevel(player))
+                .replace("{levelGlyph}", LevelGlyphs.forPlayer(player))
                 .replace("{player}", player.getDisplayName());
         if (team != null) {
             String teamFormat = getMsg(player, Messages.FORMAT_PAPI_PLAYER_TEAM_TEAM)

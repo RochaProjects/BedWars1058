@@ -23,14 +23,16 @@ package com.andrei1058.bedwars.listeners.joinhandler;
 import com.andrei1058.bedwars.BedWars;
 import com.andrei1058.bedwars.arena.Arena;
 import com.andrei1058.bedwars.arena.ReJoin;
+import com.andrei1058.bedwars.api.arena.GameState;
+import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.sidebar.SidebarService;
-import com.andrei1058.bedwars.support.paper.TeleportManager;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 import static com.andrei1058.bedwars.BedWars.*;
@@ -39,22 +41,26 @@ public class JoinListenerMultiArena implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onJoin(PlayerJoinEvent e) {
-        e.setJoinMessage(null);
         final Player p = e.getPlayer();
-        p.getInventory().setArmorContents(null);
+        boolean inBedWarsWorld = isBedWarsLobby(p) || Arena.isInArena(p);
+        ReJoin reJoin = ReJoin.getPlayer(p);
+        boolean canRejoin = reJoin != null && reJoin.canReJoin();
+        if (!inBedWarsWorld && !canRejoin) return;
 
-        JoinHandlerCommon.displayCustomerDetails(p);
+        if (inBedWarsWorld) {
+            e.setJoinMessage(null);
+            JoinHandlerCommon.displayCustomerDetails(p);
+        }
 
         // Show commands if player is op and there is no set arenas
-        if (p.isOp()) {
+        if (inBedWarsWorld && p.isOp()) {
             if (Arena.getArenas().isEmpty()) {
                 p.performCommand(mainCmd);
             }
         }
 
-        ReJoin reJoin = ReJoin.getPlayer(p);
-
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
             // Hide new player to players and spectators, and vice versa
             // Players from lobby will remain visible
             for (Player online : Bukkit.getOnlinePlayers()){
@@ -75,25 +81,55 @@ public class JoinListenerMultiArena implements Listener {
                 }
                 reJoin.destroy(false);
             }
+            if (isBedWarsLobby(p) && !Arena.isInArena(p)) Arena.sendLobbyCommandItems(p);
         }, 14L);
 
-        if (reJoin != null && reJoin.canReJoin()) return;
-
-        // Teleport to lobby location
-        Location lobbyLocation = config.getConfigLoc("lobbyLoc");
-        if (lobbyLocation != null && lobbyLocation.getWorld() != null) {
-            TeleportManager.teleport(p, lobbyLocation);
-        }
-
-        // Send items
-        Arena.sendLobbyCommandItems(p);
-
+        if (canRejoin || !inBedWarsWorld || Arena.isInArena(p)) return;
         SidebarService.getInstance().giveSidebar(p, null, true);
+    }
 
-        p.setHealthScale(p.getMaxHealth());
-        p.setExp(0);
-        p.setHealthScale(20);
-        p.setFoodLevel(20);
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        if (isBedWarsLobby(player)) {
+            SidebarService.getInstance().giveSidebar(player, null, true);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline() && isBedWarsLobby(player) && !Arena.isInArena(player)) {
+                    Arena.sendLobbyCommandItems(player);
+                }
+            }, 1L);
+        } else if (isBedWarsWorld(event.getFrom()) && !isBedWarsWorld(player.getWorld())) {
+            SidebarService sidebarService = SidebarService.getInstance();
+            if (sidebarService != null) {
+                sidebarService.removePlayerTabs(player);
+                sidebarService.remove(player);
+            }
+        } else if (isBedWarsWorld(player.getWorld())) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!player.isOnline()) return;
+                IArena arena = Arena.getArenaByPlayer(player);
+                if (arena == null || arena.isSpectator(player)) return;
+                if (arena.getStatus() != GameState.waiting && arena.getStatus() != GameState.starting) return;
+                if (!(arena instanceof Arena)) return;
+                ((Arena) arena).sendPreGameCommandItems(player);
+            }, 1L);
+        }
+    }
+
+    private boolean isBedWarsLobby(Player player) {
+        String lobbyWorld = config.getLobbyWorldName();
+        return lobbyWorld != null && !lobbyWorld.isBlank()
+                && lobbyWorld.equalsIgnoreCase(player.getWorld().getName());
+    }
+
+    private boolean isBedWarsWorld(World world) {
+        if (world == null) return false;
+        String lobbyWorld = config.getLobbyWorldName();
+        if (lobbyWorld != null && !lobbyWorld.isBlank()
+                && lobbyWorld.equalsIgnoreCase(world.getName())) return true;
+        return BedWars.getAPI().getArenaUtil().getArenas().stream()
+                .anyMatch(arena -> arena.getWorldName() != null
+                        && arena.getWorldName().equalsIgnoreCase(world.getName()));
     }
 }
 

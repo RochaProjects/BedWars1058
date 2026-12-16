@@ -29,7 +29,7 @@ public class LevelsConfig extends ConfigManager {
     public static LevelsConfig levels;
 
     private LevelsConfig() {
-        super(BedWars.plugin, "levels", BedWars.plugin.getDataFolder().toString());
+        super(BedWars.plugin, "levels", BedWars.getBedWarsDataFolder().toString());
     }
 
     /**

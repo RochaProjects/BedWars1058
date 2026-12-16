@@ -13,6 +13,45 @@ import java.util.*;
 
 /** Bukkit scoreboard provider for servers whose CraftBukkit package is unversioned. */
 public final class Paper263SidebarProvider extends SidebarProvider {
+    private static volatile Method numberFormatSetter;
+    private static volatile Object blankNumberFormat;
+    private static volatile boolean numberFormatResolved;
+    private static volatile boolean numberFormatWarningLogged;
+
+    private static void hideSidebarNumbers(Objective objective) {
+        if (!numberFormatResolved) {
+            synchronized (Paper263SidebarProvider.class) {
+                if (!numberFormatResolved) {
+                    try {
+                        Class<?> numberFormat = Class.forName("io.papermc.paper.scoreboard.numbers.NumberFormat");
+                        blankNumberFormat = numberFormat.getMethod("blank").invoke(null);
+                        numberFormatSetter = Objective.class.getMethod("numberFormat", numberFormat);
+                    } catch (ReflectiveOperationException | LinkageError error) {
+                        warnNumberFormat(error);
+                    }
+                    numberFormatResolved = true;
+                }
+            }
+        }
+
+        Method setter = numberFormatSetter;
+        if (setter == null) return;
+        try {
+            setter.invoke(objective, blankNumberFormat);
+        } catch (ReflectiveOperationException | LinkageError error) {
+            numberFormatSetter = null;
+            warnNumberFormat(error);
+        }
+    }
+
+    private static void warnNumberFormat(Throwable error) {
+        synchronized (Paper263SidebarProvider.class) {
+            if (numberFormatWarningLogged) return;
+            numberFormatWarningLogged = true;
+        }
+        Bukkit.getLogger().warning("[BedWars] Could not hide Paper sidebar score numbers: " + error.getMessage());
+    }
+
     @Override public Sidebar createSidebar(SidebarLine title, Collection<SidebarLine> lines, Collection<PlaceholderProvider> placeholders) {
         return new PaperSidebar(title, lines, placeholders);
     }
@@ -29,7 +68,10 @@ public final class Paper263SidebarProvider extends SidebarProvider {
             Scoreboard board = ((PaperSidebar) sidebar).board(receiver);
             if (board == null) continue;
             Objective target = board.getObjective(objective.getName());
-            if (target != null) target.getScore(playerName).setScore(score);
+            if (target != null) {
+                if (target.getDisplaySlot() == DisplaySlot.SIDEBAR) hideSidebarNumbers(target);
+                target.getScore(playerName).setScore(score);
+            }
         }
     }
     @Override public VersionedTabGroup createPlayerTab(WrappedSidebar sidebar, String identifier, SidebarLine prefix,
@@ -77,9 +119,11 @@ public final class Paper263SidebarProvider extends SidebarProvider {
         @Override public void setTitle(SidebarLine title) { this.title=title; }
         @Override public SidebarLine getTitle() { return title; }
         @Override public void sendCreate(Player player) {
+            refreshTitle();
             Scoreboard board=sidebar.createBoard(player);
             Objective objective=board.getObjective(name);
             if(objective==null) objective=board.registerNewObjective(name,"dummy");
+            if(!health) hideSidebarNumbers(objective);
             objective.setDisplayName(rendered);
             objective.setDisplaySlot(health ? ("health".equalsIgnoreCase(name) ? DisplaySlot.PLAYER_LIST : DisplaySlot.BELOW_NAME) : DisplaySlot.SIDEBAR);
         }
@@ -87,7 +131,11 @@ public final class Paper263SidebarProvider extends SidebarProvider {
             refreshTitle();
             for(Player player:sidebar.getReceivers()) {
                 Scoreboard board=sidebar.board(player); if(board==null) continue;
-                Objective objective=board.getObjective(name); if(objective!=null) objective.setDisplayName(rendered);
+                Objective objective=board.getObjective(name);
+                if(objective!=null) {
+                    if(!health) hideSidebarNumbers(objective);
+                    objective.setDisplayName(rendered);
+                }
             }
         }
         @Override public void sendRemove(Player player) {
@@ -117,8 +165,10 @@ public final class Paper263SidebarProvider extends SidebarProvider {
             this.entry=color; this.teamName="bw"+Integer.toHexString(color.hashCode());
         }
         private String render(Player player) {
-            String value=line.getTrimReplacePlaceholdersScore(player,256,sidebar.getPlaceholders());
+            String value=line.getTrimReplacePlaceholders(player,256,sidebar.getPlaceholders());
             if(value==null)value="";
+            String scoreText=line.getTrimReplacePlaceholdersScore(player,64,sidebar.getPlaceholders());
+            if(scoreText!=null&&!scoreText.isEmpty())value+=scoreText;
             return ChatColor.translateAlternateColorCodes('&',value);
         }
         private void apply(Player player) {
@@ -129,7 +179,10 @@ public final class Paper263SidebarProvider extends SidebarProvider {
             team.setPrefix(text.length()>64?text.substring(0,64):text);
             team.setSuffix(text.length()>64?text.substring(64,Math.min(text.length(),128)):"");
             Objective objective=board.getObjective("Sidebar");
-            if(objective!=null)objective.getScore(entry).setScore(score);
+            if(objective!=null) {
+                hideSidebarNumbers(objective);
+                objective.getScore(entry).setScore(score);
+            }
         }
         @Override public SidebarLine getLine(){return line;}
         @Override public void setLine(SidebarLine line){this.line=line;refreshContent();sendUpdateToAllReceivers();}

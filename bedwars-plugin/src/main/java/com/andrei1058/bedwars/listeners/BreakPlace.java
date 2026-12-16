@@ -213,8 +213,14 @@ public class BreakPlace implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
-        if (BedWars.getServerType() == ServerType.MULTIARENA
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK
+                && BedWars.getServerType() == ServerType.MULTIARENA
                 && player.getWorld().getName().equalsIgnoreCase(BedWars.getLobbyWorld())) {
+            if (isProtectedControl(event.getClickedBlock())
+                    && !isBuildSession(player)) {
+                event.setCancelled(true);
+                return;
+            }
             if (event.getClickedBlock() != null && event.getClickedBlock().getRelative(BlockFace.UP).getType() == Material.FIRE) {
                 if (!isBuildSession(player)) {
                     event.setCancelled(true);
@@ -222,6 +228,57 @@ public class BreakPlace implements Listener {
                 }
             }
         }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onWaitingArenaControlInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK
+                || !isProtectedControl(event.getClickedBlock())) {
+            return;
+        }
+        IArena arena = Arena.getArenaByIdentifier(event.getClickedBlock().getWorld().getName());
+        if (arena != null
+                && (arena.getStatus() == GameState.waiting || arena.getStatus() == GameState.starting)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBedWarsFireSpread(BlockSpreadEvent event) {
+        if (isBedWarsWorld(event.getBlock().getWorld())
+                && (isFireBlock(event.getSource().getType())
+                || isFireBlock(event.getBlock().getType()))) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBedWarsLeavesDecay(LeavesDecayEvent event) {
+        if (isBedWarsWorld(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean isBedWarsWorld(org.bukkit.World world) {
+        if (BedWars.getServerType() == ServerType.MULTIARENA
+                && BedWars.getLobbyWorld() != null
+                && BedWars.getLobbyWorld().equalsIgnoreCase(world.getName())) {
+            return true;
+        }
+        return Arena.getArenaByIdentifier(world.getName()) != null;
+    }
+
+    private boolean isFireBlock(Material material) {
+        return material == Material.FIRE || material.name().equals("SOUL_FIRE");
+    }
+
+    private boolean isProtectedControl(Block block) {
+        if (block == null) return false;
+        String material = block.getType().name();
+        return material.endsWith("_DOOR")
+                || material.endsWith("_TRAPDOOR")
+                || material.endsWith("_FENCE_GATE")
+                || material.endsWith("_FENCE");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -381,7 +438,7 @@ public class BreakPlace implements Listener {
         if (e == null) return;
         Player p = e.getPlayer();
         if (Objects.requireNonNull(e.getLine(0)).equalsIgnoreCase("[" + mainCmd + "]")) {
-            File dir = new File(plugin.getDataFolder(), "/Arenas");
+            File dir = new File(BedWars.getBedWarsDataFolder(), "/Arenas");
             boolean exists = false;
             if (dir.exists()) {
                 for (File f : Objects.requireNonNull(dir.listFiles())) {

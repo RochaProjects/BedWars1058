@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.api.configuration.ConfigPath.*;
 
 public class Sounds {
 
-    private static final ConfigManager sounds = new ConfigManager(plugin, "sounds", plugin.getDataFolder().getPath());
+    private static final ConfigManager sounds = new ConfigManager(plugin, "sounds", BedWars.getBedWarsDataFolder().getPath());
 
     /**
      * Load sounds configuration

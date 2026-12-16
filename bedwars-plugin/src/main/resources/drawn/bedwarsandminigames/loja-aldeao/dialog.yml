@@ -1,0 +1,413 @@
+# A drawn dialog: Studio's dialog editor document, as YAML.
+# Edit it with /de edit, or by hand here and run /de reload: a changed
+# file is redrawn by Studio (resourcepack.ai), which needs the internet.
+# Exported from resourcepack.ai.
+{
+  "title": "Loja do aldeão",
+  "hideTitle": true,
+  "externalTitle": "Loja do aldeão",
+  "style": "dialog",
+  "document": {
+    "column": [
+      {
+        "row": [
+          {
+            "text": "Loja de itens",
+            "style": "heading",
+            "align": "left",
+            "scale": 1,
+            "w": "grow"
+          },
+          {
+            "row": [
+              {
+                "text": "{bwm_iron}",
+                "style": "body",
+                "align": "center",
+                "scale": 1,
+                "icon": "item:iron_ingot",
+                "w": "fit"
+              }
+            ],
+            "w": "fit",
+            "h": "fit",
+            "gap": 1,
+            "pad": 3,
+            "align": "center",
+            "cross": "center",
+            "surface": "inset",
+            "name": "Ferro disponível"
+          },
+          {
+            "row": [
+              {
+                "text": "{bwm_gold}",
+                "style": "body",
+                "align": "center",
+                "scale": 1,
+                "icon": "item:gold_ingot",
+                "w": "fit"
+              }
+            ],
+            "w": "fit",
+            "h": "fit",
+            "gap": 1,
+            "pad": 3,
+            "align": "center",
+            "cross": "center",
+            "surface": "inset",
+            "name": "Ouro disponível"
+          },
+          {
+            "row": [
+              {
+                "text": "{bwm_emerald}",
+                "style": "body",
+                "align": "center",
+                "scale": 1,
+                "icon": "item:emerald",
+                "w": "fit"
+              }
+            ],
+            "w": "fit",
+            "h": "fit",
+            "gap": 1,
+            "pad": 3,
+            "align": "center",
+            "cross": "center",
+            "surface": "inset",
+            "name": "Esmeraldas disponíveis"
+          },
+          {
+            "icon": "ui:close",
+            "size": 9,
+            "name": "Fechar loja",
+            "onClick": {
+              "action": "run_command",
+              "value": "[bedwarsandminigames:close]"
+            },
+            "tooltip": "Fechar a loja de itens."
+          }
+        ],
+        "w": "grow",
+        "h": 18,
+        "gap": 4,
+        "pad": 0,
+        "align": "start",
+        "cross": "center",
+        "name": "Cabeçalho da loja"
+      },
+      {
+        "row": [
+          {
+            "column": [
+              {
+                "text": "{bwm_shop_category_label}",
+                "style": "heading",
+                "align": "left",
+                "scale": 1,
+                "w": "grow"
+              },
+              {
+                "slots": [
+                  7,
+                  2
+                ],
+                "container": "api.bedwars_shop",
+                "w": "grow",
+                "h": 42,
+                "gap": 2,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "inset",
+                "name": "Itens da loja",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:shop_select] slot:{slot}"
+                }
+              },
+              {
+                "row": [
+                  {
+                    "button": "<",
+                    "w": 18,
+                    "onClick": {
+                      "action": "run_command",
+                      "value": "[bedwarsandminigames:shop_page] prev"
+                    },
+                    "tooltip": "Mostrar os 14 produtos anteriores."
+                  },
+                  {
+                    "space": "grow"
+                  },
+                  {
+                    "space": "grow"
+                  },
+                  {
+                    "space": "grow"
+                  },
+                  {
+                    "button": ">",
+                    "w": 18,
+                    "onClick": {
+                      "action": "run_command",
+                      "value": "[bedwarsandminigames:shop_page] next"
+                    },
+                    "tooltip": "Mostrar os próximos 14 produtos."
+                  }
+                ],
+                "w": "grow",
+                "h": 18,
+                "gap": 2,
+                "pad": 0,
+                "align": "center",
+                "cross": "center",
+                "name": "Paginação de produtos"
+              },
+              {
+                "row": [
+                  {
+                    "space": "grow"
+                  }
+                ],
+                "w": "grow",
+                "h": 2,
+                "gap": 0,
+                "pad": 0,
+                "align": "start",
+                "cross": "center",
+                "surface": "dark",
+                "name": "Divisão entre blocos e a"
+              },
+              {
+                "text": "Abas",
+                "style": "muted",
+                "align": "left",
+                "scale": 1,
+                "w": "grow"
+              },
+              {
+                "w": "grow",
+                "h": 36,
+                "gap": 2,
+                "pad": 2,
+                "align": "center",
+                "cross": "end",
+                "surface": "inset",
+                "name": "Categorias da loja",
+                "slots": [
+                  8,
+                  1
+                ],
+                "container": "api.bedwars_shop_tabs",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:shop_category] slot:{slot}"
+                }
+              }
+            ],
+            "w": 178,
+            "h": 161,
+            "gap": 3,
+            "pad": 4,
+            "align": "start",
+            "cross": "center",
+            "surface": "sheet",
+            "name": "Categorias e itens"
+          },
+          {
+            "column": [
+              {
+                "row": [
+                  {
+                    "slots": [
+                      1,
+                      1
+                    ],
+                    "container": "api.bedwars_shop_selected",
+                    "w": 28,
+                    "h": 28,
+                    "pad": 1,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "dark",
+                    "name": "Item selecionado"
+                  },
+                  {
+                    "column": [
+                      {
+                        "text": "{bwm_shop_selected_label}",
+                        "style": "heading",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      },
+                      {
+                        "text": "Quantidade por compra: {bwm_shop_selected_amount}",
+                        "style": "muted",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      }
+                    ],
+                    "w": "grow",
+                    "h": "fit",
+                    "gap": 2,
+                    "pad": 0,
+                    "align": "start",
+                    "cross": "center"
+                  }
+                ],
+                "w": "grow",
+                "h": 34,
+                "gap": 5,
+                "pad": 0,
+                "align": "start",
+                "cross": "center",
+                "name": "Item selecionado"
+              },
+              {
+                "row": [
+                  {
+                    "space": "grow"
+                  }
+                ],
+                "w": "grow",
+                "h": 2,
+                "gap": 0,
+                "pad": 0,
+                "align": "start",
+                "cross": "center",
+                "surface": "dark",
+                "name": "Divisão entre item e pre"
+              },
+              {
+                "row": [
+                  {
+                    "text": "Preço",
+                    "style": "muted",
+                    "align": "left",
+                    "scale": 1,
+                    "w": "fit"
+                  },
+                  {
+                    "text": "{bwm_shop_selected_price} {bwm_shop_selected_currency_label}",
+                    "style": "body",
+                    "align": "right",
+                    "scale": 1,
+                    "w": "grow"
+                  }
+                ],
+                "w": "grow",
+                "h": 25,
+                "gap": 4,
+                "pad": 3,
+                "align": "center",
+                "cross": "center",
+                "surface": "inset",
+                "name": "Preço do item"
+              },
+              {
+                "segmented": [
+                  "1x",
+                  "2x",
+                  "4x",
+                  "Máx"
+                ],
+                "selected": 0,
+                "bind": "bedwars_shop_quantity",
+                "compact": true,
+                "look": "raised",
+                "w": 196,
+                "h": 26,
+                "gap": 0,
+                "pad": 1,
+                "align": "start",
+                "cross": "center",
+                "surface": "inset",
+                "name": "Quantidade da compra"
+              },
+              {
+                "row": [
+                  {
+                    "button": "Comprar",
+                    "color": "#2ca64f",
+                    "w": "grow",
+                    "onClick": {
+                      "action": "run_command",
+                      "value": "[bedwarsandminigames:shop_buy] {bwm_shop_selected_id} {bedwars_shop_quantity}"
+                    },
+                    "tooltip": "Comprar a quantidade selecionada do item."
+                  },
+                  {
+                    "column": [
+                      {
+                        "icon": "ui:star",
+                        "size": 9
+                      }
+                    ],
+                    "w": 20,
+                    "h": 20,
+                    "gap": 0,
+                    "pad": 2,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "inset",
+                    "name": "Adicionar à Compra Rápid"
+                  }
+                ],
+                "w": "grow",
+                "h": 22,
+                "gap": 4,
+                "pad": 0,
+                "align": "center",
+                "cross": "center",
+                "name": "Ações do item"
+              }
+            ],
+            "w": 204,
+            "h": 161,
+            "gap": 4,
+            "pad": 6,
+            "align": "start",
+            "cross": "center",
+            "surface": "sheet",
+            "name": "Detalhes do item"
+          }
+        ],
+        "w": 388,
+        "h": 161,
+        "gap": 6,
+        "pad": 0,
+        "align": "start",
+        "cross": "center",
+        "name": "Loja"
+      }
+    ],
+    "w": 388,
+    "h": 183,
+    "gap": 4,
+    "pad": 0,
+    "align": "start",
+    "cross": "center",
+    "name": "BedWars · Loja do aldeão",
+    "theme": {
+      "accent": "#e6b83f"
+    }
+  },
+  "contentWidth": 388,
+  "columns": 2,
+  "hideFooter": true,
+  "canCloseWithEscape": true,
+  "pause": true,
+  "showWarning": false,
+  "afterAction": "none",
+  "drawButtons": true,
+  "nudge": {
+    "x": 0,
+    "y": 0
+  },
+  "buttons": [],
+  "inputs": []
+}

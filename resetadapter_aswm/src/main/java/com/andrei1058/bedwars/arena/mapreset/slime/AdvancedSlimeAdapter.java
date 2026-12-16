@@ -304,7 +304,7 @@ public class AdvancedSlimeAdapter extends RestoreAdapter {
      * Convert vanilla worlds to the slime format.
      */
     public void convertWorlds() {
-        File dir = new File(getOwner().getDataFolder(), "/Arenas");
+        File dir = new File(getDataFolder(), "/Arenas");
         File ff;
         SlimeLoader sl = slime.getLoader("file");
         if (dir.exists()) {
@@ -322,7 +322,7 @@ public class AdvancedSlimeAdapter extends RestoreAdapter {
                                             getOwner().getLogger().log(Level.WARNING, "Could not rename " + fl.getName() + ".yml to " + name + ".yml");
                                         }
                                     }
-                                    File bc = new File(getOwner().getDataFolder() + "/Cache", ff.getName() + ".zip");
+                                    File bc = new File(getDataFolder() + "/Cache", ff.getName() + ".zip");
                                     if (ff.exists() && bc.exists()) {
                                         FileUtil.delete(ff);
                                         ZipFileUtil.unzipFileIntoDirectory(bc, new File(Bukkit.getWorldContainer(), name));

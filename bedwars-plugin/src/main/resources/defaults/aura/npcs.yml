@@ -1,0 +1,143 @@
+npcs:
+  bedwars:
+    id: bedwars
+    world: lobby2
+    x: 0.5
+    y: 1.0
+    z: 11.5
+    yaw: 180.0
+    pitch: 0.0
+    skin:
+      name: Technoblade
+      textureUrl: http://textures.minecraft.net/texture/8c907a7f4f0c3a6c9c9b79348f7bf1993695b6d2eae2fab704a1a4d9b8288cbe
+      capeUrl: http://textures.minecraft.net/texture/2340c0e03dd24a11b15a8b33c2a7e9e32abb2051b2481d0ba7defd635ca7a933
+      slim: false
+    text:
+      title: '&#FF0606&lB&#FF2A2A&le&#FF4D4D&ld &#FF9494&lW&#FFB8B8&la&#FFDBDB&lr&#FFFFFF&ls'
+      description: '&#FFFFFF&lClique para Entrar'
+      useModShortcut: true
+    action:
+      type: bedwars
+      value: ''
+    bedrockOnly: false
+    noClick: false
+    noHologram: false
+  macepvp:
+    id: macepvp
+    world: lobby2
+    x: -3.5
+    y: 1.0
+    z: 10.5
+    yaw: 180.0
+    pitch: 0.0
+    skin:
+      name: Wemmbu
+      textureUrl: http://textures.minecraft.net/texture/542cde2d44ae49d0543a3c432804a8108119f6fd8955d03ac4bd23ef6da8db9b
+      capeUrl: ''
+      slim: false
+    text:
+      title: '&#9863E7&lM&#A779EA&la&#B590EE&lc&#C4A6F1&le &#E2D2F8&lP&#F0E9FC&lv&#FFFFFF&lP'
+      description: '&#FFFFFF&lClique para Entrar'
+      useModShortcut: true
+    action:
+      type: mace_pvp
+      value: ''
+    bedrockOnly: false
+    noClick: false
+    noHologram: false
+  axepvp:
+    id: axepvp
+    world: lobby2
+    x: 4.5
+    y: 1.0
+    z: 10.5
+    yaw: 180.0
+    pitch: 0.0
+    skin:
+      name: Dream
+      textureUrl: http://textures.minecraft.net/texture/ca93f6fc40488f1877cda94a830b54e9f6f54ab58a5453bad5c947726dd1f473
+      capeUrl: ''
+      slim: true
+    text:
+      title: '&#06FF35&lA&#30FF57&lx&#59FF78&le &#ACFFBC&lP&#D6FFDD&lv&#FFFFFF&lP'
+      description: '&#FFFFFF&lClique para Entrar'
+      useModShortcut: true
+    action:
+      type: axe_pvp
+      value: ''
+    bedrockOnly: false
+    noClick: false
+    noHologram: false
+  nodebuff:
+    id: nodebuff
+    world: lobby2
+    x: 8.5
+    y: 1.0
+    z: 9.5
+    yaw: 180.0
+    pitch: 0.0
+    skin:
+      name: higor_rocha1123
+      textureUrl: http://textures.minecraft.net/texture/6e5faad5f343d5da8b02d77af4f5c3ef7426f4eba6c1bca883bd49faea1877fd
+      capeUrl: http://textures.minecraft.net/texture/56c35628fe1c4d59dd52561a3d03bfa4e1a76d397c8b9c476c2f77cb6aebb1df
+      slim: false
+    text:
+      title: '&#FFE406&lN&#FFE82A&lo&#FFEC4D&lD&#FFF071&le&#FFF394&lb&#FFF7B8&lu&#FFFBDB&lf&#FFFFFF&lf'
+      description: '&#FFFFFF&lClique para Entrar'
+      useModShortcut: true
+    action:
+      type: nodebuff
+      value: ''
+    bedrockOnly: false
+    noClick: false
+    noHologram: false
+  model_npc_hive_region:
+    id: model_npc_hive_region
+    world: lobby2
+    x: -7.5
+    y: 1.0
+    z: 9.5
+    yaw: 0.0
+    pitch: 0.0
+    skin:
+      name: aura-model:aura:npc_hive_region
+      textureUrl: ''
+      capeUrl: ''
+      slim: false
+    model:
+      entity: aura:npc_hive_region
+    text:
+      title: '&#00B0F6&lM&#33C0F8&lu&#66D0FA&ln&#99DFFB&ld&#CCEFFD&lo&#FFFFFF&ls'
+      description: '&#FFFFFF&lClique para Entrar'
+      useModShortcut: true
+    action:
+      type: comando
+      value: /gui mundos
+    bedrockOnly: false
+    noClick: false
+    noHologram: false
+  model_npc_hive_region_2:
+    id: model_npc_hive_region_2
+    world: world
+    x: -2.5
+    y: 67.0
+    z: -18.5
+    yaw: 180.0
+    pitch: 0.0
+    skin:
+      name: aura-model:aura:npc_hive_region
+      textureUrl: ''
+      capeUrl: ''
+      slim: false
+    model:
+      entity: aura:npc_hive_region
+    text:
+      title: NPC
+      description: Clique para Configurar
+      useModShortcut: true
+    action:
+      type: comando
+      value: /gui mundos
+    bedrockOnly: false
+    noClick: false
+    noHologram: false

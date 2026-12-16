@@ -169,30 +169,8 @@ public class MenuBaseTrap implements MenuContent, EnemyBaseEnterTrap, TeamUpgrad
 
     @Override
     public ItemStack getDisplayItem(Player player, ITeam team) {
-        Material currency = this.currency;
-        if (this.currency == null) {
-            String st = UpgradesManager.getConfiguration().getYml().getString(team.getArena().getGroup().toLowerCase() + "-upgrades-settings.trap-currency");
-            if (st == null) {
-                st = UpgradesManager.getConfiguration().getYml().getString("default-upgrades-settings.trap-currency");
-            }
-            currency = Material.valueOf(st.toUpperCase());
-        }
-
-        int cost = this.cost;
-        if (cost == 0) {
-            int multiplier = team.getActiveTraps().size();
-
-            int incrementer = UpgradesManager.getConfiguration().getYml().getInt(team.getArena().getGroup().toLowerCase() + "-upgrades-settings.trap-increment-price");
-            if (incrementer == 0) {
-                incrementer = UpgradesManager.getConfiguration().getYml().getInt("default-upgrades-settings.trap-increment-price");
-            }
-
-            cost = UpgradesManager.getConfiguration().getYml().getInt(team.getArena().getGroup().toLowerCase() + "-upgrades-settings.trap-start-price");
-            if (cost == 0) {
-                cost = UpgradesManager.getConfiguration().getYml().getInt("default-upgrades-settings.trap-start-price");
-            }
-            cost = cost + (multiplier * incrementer);
-        }
+        Material currency = getCurrency(team);
+        int cost = getCost(team);
 
         ItemStack i = displayItem.clone();
         ItemMeta im = i.getItemMeta();
@@ -226,76 +204,98 @@ public class MenuBaseTrap implements MenuContent, EnemyBaseEnterTrap, TeamUpgrad
 
     @Override
     public void onClick(Player player, ClickType clickType, ITeam team) {
-        int queueLimit = UpgradesManager.getConfiguration().getInt(team.getArena().getGroup().toLowerCase() + "-upgrades-settings.trap-queue-limit");
-        if (queueLimit == 0) {
-            queueLimit = UpgradesManager.getConfiguration().getInt("default-upgrades-settings.trap-queue-limit");
+        purchase(player, team, true);
+    }
+
+    public int getCost(ITeam team) {
+        if (cost > 0) return cost;
+        String group = team.getArena().getGroup().toLowerCase();
+        int incrementer = UpgradesManager.getConfiguration().getYml()
+                .getInt(group + "-upgrades-settings.trap-increment-price");
+        if (incrementer == 0) {
+            incrementer = UpgradesManager.getConfiguration().getYml()
+                    .getInt("default-upgrades-settings.trap-increment-price");
         }
-        if (queueLimit <= team.getActiveTraps().size()) {
+        int startPrice = UpgradesManager.getConfiguration().getYml()
+                .getInt(group + "-upgrades-settings.trap-start-price");
+        if (startPrice == 0) {
+            startPrice = UpgradesManager.getConfiguration().getYml()
+                    .getInt("default-upgrades-settings.trap-start-price");
+        }
+        return startPrice + team.getActiveTraps().size() * incrementer;
+    }
+
+    public Material getCurrency(ITeam team) {
+        if (currency != null) return currency;
+        String group = team.getArena().getGroup().toLowerCase();
+        String configured = UpgradesManager.getConfiguration().getYml()
+                .getString(group + "-upgrades-settings.trap-currency");
+        if (configured == null) {
+            configured = UpgradesManager.getConfiguration().getYml()
+                    .getString("default-upgrades-settings.trap-currency");
+        }
+        return Material.valueOf(configured.toUpperCase());
+    }
+
+    public int getQueueLimit(ITeam team) {
+        String group = team.getArena().getGroup().toLowerCase();
+        int limit = UpgradesManager.getConfiguration().getInt(group + "-upgrades-settings.trap-queue-limit");
+        return limit == 0
+                ? UpgradesManager.getConfiguration().getInt("default-upgrades-settings.trap-queue-limit")
+                : limit;
+    }
+
+    public boolean purchaseFromDialog(Player player, ITeam team) {
+        return purchase(player, team, false);
+    }
+
+    private boolean purchase(Player player, ITeam team, boolean updateInventory) {
+        if (getQueueLimit(team) <= team.getActiveTraps().size()) {
             player.sendMessage(Language.getMsg(player, Messages.UPGRADES_TRAP_QUEUE_LIMIT));
-            return;
+            return false;
         }
 
-        Material currency = this.currency;
-        if (this.currency == null) {
-            String st = UpgradesManager.getConfiguration().getYml().getString(team.getArena().getGroup().toLowerCase() + "-upgrades-settings.trap-currency");
-            if (st == null) {
-                st = UpgradesManager.getConfiguration().getYml().getString("default-upgrades-settings.trap-currency");
-            }
-            currency = Material.valueOf(st.toUpperCase());
-        }
-
-        int cost = this.cost;
-        if (cost == 0) {
-            int multiplier = team.getActiveTraps().size();
-
-            int incrementer = UpgradesManager.getConfiguration().getYml().getInt(team.getArena().getGroup().toLowerCase() + "-upgrades-settings.trap-increment-price");
-            if (incrementer == 0) {
-                incrementer = UpgradesManager.getConfiguration().getYml().getInt("default-upgrades-settings.trap-increment-price");
-            }
-
-            cost = UpgradesManager.getConfiguration().getYml().getInt(team.getArena().getGroup().toLowerCase() + "-upgrades-settings.trap-start-price");
-            if (cost == 0) {
-                cost = UpgradesManager.getConfiguration().getYml().getInt("default-upgrades-settings.trap-start-price");
-            }
-            cost = cost + (multiplier * incrementer);
-        }
-
-        int money = UpgradesManager.getMoney(player, currency);
-        if (money < cost) {
+        Material costCurrency = getCurrency(team);
+        int costAmount = getCost(team);
+        int money = UpgradesManager.getMoney(player, costCurrency);
+        if (money < costAmount) {
             Sounds.playSound(ConfigPath.SOUNDS_INSUFF_MONEY, player);
             player.sendMessage(Language.getMsg(player, Messages.SHOP_INSUFFICIENT_MONEY)
-                    .replace("{currency}", UpgradesManager.getCurrencyMsg(player, cost, currency))
-                    .replace("{amount}", String.valueOf(cost - money)));
-            player.closeInventory();
-            return;
+                    .replace("{currency}", UpgradesManager.getCurrencyMsg(player, costAmount, costCurrency))
+                    .replace("{amount}", String.valueOf(costAmount - money)));
+            if (updateInventory) player.closeInventory();
+            return false;
         }
 
-        final UpgradeBuyEvent event;
-        Bukkit.getPluginManager().callEvent(event = new UpgradeBuyEvent(this, player, team));
-        if(event.isCancelled()) return;
+        UpgradeBuyEvent event = new UpgradeBuyEvent(this, player, team);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return false;
 
-        if (currency == Material.AIR) {
-            BedWars.getEconomy().buyAction(player, money);
+        if (costCurrency == Material.AIR) {
+            BedWars.getEconomy().buyAction(player, costAmount);
         } else {
-            BedWars.getAPI().getShopUtil().takeMoney(player, currency, cost);
+            BedWars.getAPI().getShopUtil().takeMoney(player, costCurrency, costAmount);
         }
         Sounds.playSound(ConfigPath.SOUNDS_BOUGHT, player);
         team.getActiveTraps().add(this);
-        // when a new trap is bought check for enemies on the island #646
         for (Player arenaPlayer : team.getArena().getPlayers()) {
-            if (team.isMember(arenaPlayer)) continue;
-            if (team.getArena().isReSpawning(arenaPlayer)) continue;
+            if (team.isMember(arenaPlayer) || team.getArena().isReSpawning(arenaPlayer)) continue;
             if (arenaPlayer.getLocation().distance(team.getBed()) <= team.getArena().getIslandRadius()) {
                 team.getActiveTraps().remove(0).trigger(team, arenaPlayer);
                 break;
             }
         }
 
-        for (Player p1 : team.getMembers()) {
-            p1.sendMessage(Language.getMsg(p1, Messages.UPGRADES_UPGRADE_BOUGHT_CHAT).replace("{playername}", player.getName()).replace("{player}", player.getDisplayName()).replace("{upgradeName}",
-                    ChatColor.stripColor(Language.getMsg(p1, Messages.UPGRADES_BASE_TRAP_ITEM_NAME_PATH + getName().replace("base-trap-", "")).replace("{color}", ""))));
+        for (Player member : team.getMembers()) {
+            member.sendMessage(Language.getMsg(member, Messages.UPGRADES_UPGRADE_BOUGHT_CHAT)
+                    .replace("{playername}", player.getName())
+                    .replace("{player}", player.getDisplayName())
+                    .replace("{upgradeName}", ChatColor.stripColor(Language.getMsg(member,
+                            Messages.UPGRADES_BASE_TRAP_ITEM_NAME_PATH
+                                    + getName().replace("base-trap-", "")).replace("{color}", ""))));
         }
-        UpgradesManager.getMenuForArena(team.getArena()).open(player);
+        if (updateInventory) UpgradesManager.getMenuForArena(team.getArena()).open(player);
+        return true;
     }
 
     @Override

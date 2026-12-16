@@ -1,0 +1,475 @@
+{
+  "column": [
+    {
+      "row": [
+        {
+          "text": "Qual modo você quer jogar?",
+          "style": "heading",
+          "align": "left",
+          "scale": 1,
+          "w": "grow"
+        },
+        {
+          "row": [
+            {
+              "text": "18 online",
+              "style": "body",
+              "align": "center",
+              "scale": 1,
+              "icon": "ui:dot-green",
+              "w": "fit"
+            }
+          ],
+          "w": "fit",
+          "h": "fit",
+          "gap": 0,
+          "pad": 4,
+          "align": "center",
+          "cross": "center",
+          "name": "Jogadores online"
+        }
+      ],
+      "w": "grow",
+      "h": "fit",
+      "gap": 8,
+      "pad": 0,
+      "align": "start",
+      "cross": "center",
+      "name": "Cabeçalho"
+    },
+    {
+      "row": [
+        {
+          "column": [
+            {
+              "row": [
+                {
+                  "text": "Duplas",
+                  "style": "heading",
+                  "align": "left",
+                  "scale": 1,
+                  "w": "grow"
+                },
+                {
+                  "text": "&c&lPopular",
+                  "style": "muted",
+                  "align": "right",
+                  "scale": 1,
+                  "w": "fit"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 2,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "head:higor_rocha1123",
+                      "size": 16
+                    }
+                  ],
+                  "w": 28,
+                  "h": 28,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Sua cabeça"
+                },
+                {
+                  "text": "+",
+                  "style": "heading",
+                  "align": "center",
+                  "scale": 1,
+                  "w": "fit"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "?",
+                      "style": "heading",
+                      "align": "center",
+                      "scale": 2,
+                      "w": "grow"
+                    }
+                  ],
+                  "w": 28,
+                  "h": 28,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Parceiro aleatório"
+                }
+              ],
+              "w": "grow",
+              "h": 38,
+              "gap": 4,
+              "pad": 4,
+              "align": "center",
+              "cross": "center",
+              "surface": "well",
+              "name": "Cabeças da dupla"
+            },
+            {
+              "text": "Parceiro aleatório",
+              "style": "muted",
+              "align": "center",
+              "scale": 1,
+              "w": "grow"
+            },
+            {
+              "row": [
+                {
+                  "text": "12 jogando",
+                  "style": "body",
+                  "align": "left",
+                  "scale": 1,
+                  "icon": "ui:dot-green",
+                  "w": "fit"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 3,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "row": [
+                {
+                  "text": "0 na fila",
+                  "style": "body",
+                  "align": "left",
+                  "scale": 1,
+                  "icon": "ui:users",
+                  "w": "fit"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 3,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "space": "grow"
+            },
+            {
+              "button": "Jogar",
+              "color": "#2ca64f",
+              "w": "grow"
+            }
+          ],
+          "w": 100,
+          "h": 132,
+          "gap": 3,
+          "pad": 5,
+          "align": "start",
+          "cross": "center",
+          "surface": "sheet",
+          "name": "Duplas"
+        },
+        {
+          "column": [
+            {
+              "row": [
+                {
+                  "text": "Solo",
+                  "style": "heading",
+                  "align": "left",
+                  "scale": 1,
+                  "w": "grow"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 2,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "head:higor_rocha1123",
+                      "size": 24
+                    }
+                  ],
+                  "w": 36,
+                  "h": 36,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Sua cabeça"
+                }
+              ],
+              "w": "grow",
+              "h": 40,
+              "gap": 0,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "well",
+              "name": "Sua cabeça"
+            },
+            {
+              "text": "Sozinho contra todos",
+              "style": "muted",
+              "align": "center",
+              "scale": 1,
+              "w": "grow"
+            },
+            {
+              "row": [
+                {
+                  "text": "0 jogando",
+                  "style": "body",
+                  "align": "left",
+                  "scale": 1,
+                  "icon": "ui:dot-green",
+                  "w": "fit"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 3,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "row": [
+                {
+                  "text": "0 na fila",
+                  "style": "body",
+                  "align": "left",
+                  "scale": 1,
+                  "icon": "ui:users",
+                  "w": "fit"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 3,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "space": "grow"
+            },
+            {
+              "button": "Jogar",
+              "color": "#2ca64f",
+              "w": "grow"
+            }
+          ],
+          "w": 112,
+          "h": 132,
+          "gap": 3,
+          "pad": 5,
+          "align": "start",
+          "cross": "center",
+          "surface": "sheet",
+          "name": "Solo"
+        },
+        {
+          "column": [
+            {
+              "row": [
+                {
+                  "text": "Trios",
+                  "style": "heading",
+                  "align": "left",
+                  "scale": 1,
+                  "w": "grow"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 2,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "head:higor_rocha1123",
+                      "size": 16
+                    }
+                  ],
+                  "w": "grow",
+                  "h": 20,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Sua cabeça"
+                },
+                {
+                  "text": "+",
+                  "style": "muted",
+                  "align": "center",
+                  "scale": 1,
+                  "w": "fit"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "?",
+                      "style": "heading",
+                      "align": "center",
+                      "scale": 1,
+                      "w": "grow"
+                    }
+                  ],
+                  "w": "grow",
+                  "h": 20,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Parceiro 2"
+                },
+                {
+                  "text": "+",
+                  "style": "muted",
+                  "align": "center",
+                  "scale": 1,
+                  "w": "fit"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "?",
+                      "style": "heading",
+                      "align": "center",
+                      "scale": 1,
+                      "w": "grow"
+                    }
+                  ],
+                  "w": 18,
+                  "h": 20,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Parceiro 3"
+                }
+              ],
+              "w": "grow",
+              "h": 38,
+              "gap": 3,
+              "pad": 3,
+              "align": "center",
+              "cross": "center",
+              "surface": "well",
+              "name": "Cabeças do trio"
+            },
+            {
+              "text": "2 aliados aleatórios",
+              "style": "muted",
+              "align": "center",
+              "scale": 1,
+              "w": "grow"
+            },
+            {
+              "row": [
+                {
+                  "text": "6 jogando",
+                  "style": "body",
+                  "align": "left",
+                  "scale": 1,
+                  "icon": "ui:emerald",
+                  "w": "fit"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 3,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "row": [
+                {
+                  "text": "2 na fila",
+                  "style": "body",
+                  "align": "left",
+                  "scale": 1,
+                  "icon": "ui:users",
+                  "w": "fit"
+                }
+              ],
+              "w": "grow",
+              "h": "fit",
+              "gap": 3,
+              "pad": 0,
+              "align": "start",
+              "cross": "center"
+            },
+            {
+              "space": "grow"
+            },
+            {
+              "button": "Jogar",
+              "color": "#2ca64f",
+              "w": "grow"
+            }
+          ],
+          "w": 100,
+          "h": 132,
+          "gap": 3,
+          "pad": 5,
+          "align": "start",
+          "cross": "center",
+          "surface": "sheet",
+          "name": "Trios"
+        }
+      ],
+      "w": 320,
+      "h": 132,
+      "gap": 4,
+      "pad": 0,
+      "align": "center",
+      "cross": "center",
+      "name": "Cards de modos"
+    },
+    {
+      "text": "Dica: /bedwars:duo entra direto na fila.",
+      "style": "muted",
+      "align": "left",
+      "scale": 1,
+      "w": "grow"
+    }
+  ],
+  "w": 320,
+  "h": 170,
+  "gap": 4,
+  "pad": 0,
+  "align": "center",
+  "cross": "center",
+  "name": "BedWars · Jogar"
+}

@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 public class Indonesia extends Language {
 
     public Indonesia() {
-        super(BedWars.plugin, "id");
+        super(BedWars.plugin, "id", BedWars.getBedWarsDataFolder());
 
         YamlConfiguration yml = getYml();
         yml.options().copyDefaults(true);

@@ -12,6 +12,7 @@ import com.andrei1058.bedwars.api.server.ServerType;
 import com.andrei1058.bedwars.api.sidebar.ISidebar;
 import com.andrei1058.bedwars.arena.Arena;
 import com.andrei1058.bedwars.arena.stats.StatisticsOrdered;
+import com.andrei1058.bedwars.levels.LevelGlyphs;
 import com.andrei1058.bedwars.levels.internal.PlayerLevel;
 import com.andrei1058.bedwars.stats.PlayerStats;
 import com.andrei1058.spigot.sidebar.*;
@@ -72,7 +73,16 @@ public class BwSidebar implements ISidebar {
             return;
         }
         tabList.onSidebarRemoval();
+        SidebarManager sidebarManager = SidebarManager.getInstance();
+        if (sidebarManager != null) {
+            sidebarManager.sendHeaderFooter(player, "", "");
+        }
+        headerFooter = null;
         handle.remove(player);
+    }
+
+    void removePlayerTab(Player target) {
+        tabList.removePlayerTab(target);
     }
 
     public void setContent(List<String> titleArray, List<String> lineArray, @Nullable IArena arena) {
@@ -213,6 +223,7 @@ public class BwSidebar implements ISidebar {
 
             // General static placeholders
             line = line
+                    .replace("{levelGlyph}", LevelGlyphs.forPlayer(player))
                     .replace("{serverIp}", BedWars.config.getString(ConfigPath.GENERAL_CONFIG_PLACEHOLDERS_REPLACEMENTS_SERVER_IP))
                     .replace("{poweredBy}", BedWars.config.getString(ConfigPath.GENERAL_CONFIG_PLACEHOLDERS_REPLACEMENTS_POWERED_BY))
                     .replace("{version}", plugin.getDescription().getVersion())
@@ -264,6 +275,7 @@ public class BwSidebar implements ISidebar {
         // fixme 29/08/2023: disabled for now because this is not a dynamic placeholder. Let's see what's the impact.
 //        providers.add(new PlaceholderProvider("{serverIp}", () -> BedWars.config.getString(ConfigPath.GENERAL_CONFIG_PLACEHOLDERS_REPLACEMENTS_SERVER_IP)));
         providers.add(new PlaceholderProvider("{version}", () -> plugin.getDescription().getVersion()));
+        providers.add(new PlaceholderProvider("{levelGlyph}", () -> LevelGlyphs.forPlayer(player)));
         PlayerLevel level = PlayerLevel.getLevelByPlayer(player.getUniqueId());
         if (null != level) {
             providers.add(new PlaceholderProvider("{progress}", level::getProgress));

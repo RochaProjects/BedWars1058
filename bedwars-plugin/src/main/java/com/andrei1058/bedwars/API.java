@@ -410,7 +410,7 @@ public class API implements com.andrei1058.bedwars.api.BedWars {
 
     @Override
     public File getAddonsPath() {
-        return new File(BedWars.plugin.getDataFolder(), "Addons");
+        return new File(BedWars.getBedWarsDataFolder(), "Addons");
     }
 
 

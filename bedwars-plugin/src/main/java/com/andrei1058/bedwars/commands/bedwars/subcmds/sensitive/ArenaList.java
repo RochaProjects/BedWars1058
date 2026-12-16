@@ -20,6 +20,7 @@
 
 package com.andrei1058.bedwars.commands.bedwars.subcmds.sensitive;
 
+import com.andrei1058.bedwars.BedWars;
 import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.api.command.ParentCommand;
 import com.andrei1058.bedwars.api.command.SubCommand;
@@ -117,7 +118,7 @@ public class ArenaList extends SubCommand {
     @NotNull
     private java.util.List<String> getArenas() {
         ArrayList<String> arene = new ArrayList<>();
-        File dir = new File(plugin.getDataFolder(), "/Arenas");
+        File dir = new File(BedWars.getBedWarsDataFolder(), "/Arenas");
         if (dir.exists()) {
             for (File f : Objects.requireNonNull(dir.listFiles())) {
                 if (f.isFile()) {

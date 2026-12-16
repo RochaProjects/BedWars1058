@@ -69,6 +69,7 @@ public class ArenaConfig extends ConfigManager {
         rules.add("doImmediateRespawn:true");
         rules.add("doWeatherCycle:false");
         rules.add("doFireTick:false");
+        rules.add("randomTickSpeed:0");
         yml.addDefault(ConfigPath.ARENA_GAME_RULES, rules);
         yml.options().copyDefaults(true);
         save();

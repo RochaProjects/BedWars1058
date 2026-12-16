@@ -136,33 +136,50 @@ public class CategoryContent implements ICategoryContent {
     }
 
     public void execute(Player player, ShopCache shopCache, int slot) {
+        purchaseOnce(player, shopCache, slot, true);
+    }
 
-        IContentTier ct;
+    public int executeFromDialog(Player player, ShopCache shopCache, int purchases) {
+        int limit = contentTiers.size() > 1 ? 1 : Math.max(1, Math.min(64, purchases));
+        int completed = 0;
+        for (int i = 0; i < limit; i++) {
+            if (!purchaseOnce(player, shopCache, slot, false)) break;
+            completed++;
+        }
+        return completed;
+    }
 
-        //check weight
-        if (shopCache.getCategoryWeight(father) > weight) return;
+    public IContentTier getNextTier(ShopCache shopCache) {
+        if (contentTiers.isEmpty()) {
+            throw new IllegalStateException("Shop item has no tiers: " + getIdentifier());
+        }
+        int currentTier = shopCache.getContentTier(getIdentifier());
+        if (currentTier > contentTiers.size()) {
+            throw new IllegalStateException("Wrong tier order at: " + getIdentifier());
+        }
+        if (currentTier == contentTiers.size()) {
+            return contentTiers.get(contentTiers.size() - 1);
+        }
+        return shopCache.hasCachedItem(this)
+                ? contentTiers.get(currentTier)
+                : contentTiers.get(0);
+    }
 
-        if (shopCache.getContentTier(getIdentifier()) > contentTiers.size()) {
+    private boolean purchaseOnce(Player player, ShopCache shopCache, int slot, boolean updateInventory) {
+        if (shopCache.getCategoryWeight(father) > weight) return false;
+
+        int currentTier = shopCache.getContentTier(getIdentifier());
+        if (currentTier > contentTiers.size()) {
             Bukkit.getLogger().severe("Wrong tier order at: " + getIdentifier());
-            return;
+            return false;
         }
-
-        //check if can re-buy
-        if (shopCache.getContentTier(getIdentifier()) == contentTiers.size()) {
-            if (isPermanent() && shopCache.hasCachedItem(this)) {
-                player.sendMessage(getMsg(player, Messages.SHOP_ALREADY_BOUGHT));
-                Sounds.playSound(ConfigPath.SOUNDS_INSUFF_MONEY, player);
-                return;
-            }
-            //current tier
-            ct = contentTiers.get(shopCache.getContentTier(getIdentifier()) - 1);
-        } else {
-            if (!shopCache.hasCachedItem(this)) {
-                ct = contentTiers.get(0);
-            } else {
-                ct = contentTiers.get(shopCache.getContentTier(getIdentifier()));
-            }
+        if (currentTier == contentTiers.size()
+                && isPermanent() && shopCache.hasCachedItem(this)) {
+            player.sendMessage(getMsg(player, Messages.SHOP_ALREADY_BOUGHT));
+            Sounds.playSound(ConfigPath.SOUNDS_INSUFF_MONEY, player);
+            return false;
         }
+        IContentTier ct = getNextTier(shopCache);
 
         //check money
         int money = calculateMoney(player, ct.getCurrency());
@@ -170,7 +187,7 @@ public class CategoryContent implements ICategoryContent {
             player.sendMessage(getMsg(player, Messages.SHOP_INSUFFICIENT_MONEY).replace("{currency}", getMsg(player, getCurrencyMsgPath(ct))).
                     replace("{amount}", String.valueOf(ct.getPrice() - money)));
             Sounds.playSound(ConfigPath.SOUNDS_INSUFF_MONEY, player);
-            return;
+            return false;
         }
 
         ShopBuyEvent event;
@@ -178,14 +195,14 @@ public class CategoryContent implements ICategoryContent {
         Bukkit.getPluginManager().callEvent(event = new ShopBuyEvent(player, Arena.getArenaByPlayer(player), this));
 
         if (event.isCancelled()){
-            return;
+            return false;
         }
 
         //take money
         takeMoney(player, ct.getCurrency(), ct.getPrice());
 
         //upgrade if possible
-        shopCache.upgradeCachedItem(this, slot);
+        shopCache.upgradeCachedItem(this, slot, updateInventory);
 
 
         //give items
@@ -206,6 +223,7 @@ public class CategoryContent implements ICategoryContent {
 
 
         shopCache.setCategoryWeight(father, weight);
+        return true;
     }
 
     /**

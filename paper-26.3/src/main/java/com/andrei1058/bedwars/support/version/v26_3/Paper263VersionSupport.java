@@ -4,6 +4,7 @@ import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.api.arena.shop.ShopHolo;
 import com.andrei1058.bedwars.api.arena.team.ITeam;
 import com.andrei1058.bedwars.api.arena.team.TeamColor;
+import com.andrei1058.bedwars.api.entity.Despawnable;
 import com.andrei1058.bedwars.api.server.VersionSupport;
 import com.andrei1058.bedwars.support.version.common.VersionCommon;
 import net.minecraft.world.level.block.Blocks;
@@ -18,6 +19,9 @@ import org.bukkit.block.data.type.Ladder;
 import org.bukkit.block.data.type.WallSign;
 import org.bukkit.command.Command;
 import org.bukkit.entity.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.inventory.InventoryEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -27,6 +31,7 @@ import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
 import java.util.List;
@@ -58,9 +63,24 @@ public final class Paper263VersionSupport extends VersionSupport {
     @Override public boolean isSword(ItemStack item) { return item != null && item.getType().name().endsWith("_SWORD"); }
     @Override public boolean isAxe(ItemStack item) { return item != null && item.getType().name().endsWith("_AXE"); }
     @Override public boolean isBow(ItemStack item) { return item != null && (item.getType() == Material.BOW || item.getType() == Material.CROSSBOW); }
-    @Override public boolean isProjectile(ItemStack item) { return item != null && switch (item.getType()) { case EGG, SNOWBALL, ENDER_PEARL, FIRE_CHARGE, FIREWORK_ROCKET, ARROW, SPECTRAL_ARROW, TRIDENT -> true; default -> false; }; }
-    @Override public boolean isInvisibilityPotion(ItemStack item) { return item != null && item.getItemMeta() instanceof PotionMeta meta && meta.hasBasePotionType() && meta.getBasePotionType().name().contains("INVISIBILITY"); }
-    @Override public void registerEntities() { }
+    @Override public boolean isProjectile(ItemStack item) { return item != null && switch (item.getType()) { case EGG, SNOWBALL, ENDER_PEARL, FIRE_CHARGE, FIREWORK_ROCKET, ARROW, SPECTRAL_ARROW, TRIDENT, EXPERIENCE_BOTTLE, SPLASH_POTION, LINGERING_POTION, WIND_CHARGE -> true; default -> false; }; }
+    @Override public boolean isInvisibilityPotion(ItemStack item) {
+        if (item == null || item.getType() != Material.POTION || !(item.getItemMeta() instanceof PotionMeta meta)) return false;
+        return (meta.hasBasePotionType() && meta.getBasePotionType().name().contains("INVISIBILITY"))
+                || meta.hasCustomEffect(PotionEffectType.INVISIBILITY);
+    }
+    @Override public void registerEntities() {
+        Bukkit.getPluginManager().registerEvents(new Listener() {
+            @EventHandler(ignoreCancelled = true)
+            public void onUtilityTarget(EntityTargetLivingEntityEvent event) {
+                Despawnable despawnable = getDespawnablesList().get(event.getEntity().getUniqueId());
+                if (event.getTarget() != null && despawnable != null && despawnable.getTeam() != null
+                        && !isValidUtilityTarget(despawnable.getTeam(), event.getTarget())) {
+                    event.setCancelled(true);
+                }
+            }
+        }, getPlugin());
+    }
 
     @Override public void spawnShop(Location loc, String nameKey, List<Player> players, IArena arena) {
         if (loc.getWorld() == null) return;
@@ -92,7 +112,8 @@ public final class Paper263VersionSupport extends VersionSupport {
     private void spawnUtility(Location loc, ITeam team, EntityType type, double speed, double health, int despawn, double damage) {
         if (loc.getWorld() == null) return;
         LivingEntity entity = (LivingEntity) loc.getWorld().spawnEntity(loc, type);
-        entity.setRemoveWhenFarAway(false); entity.setPersistent(true);
+        entity.setRemoveWhenFarAway(false); entity.setPersistent(true); entity.setCustomNameVisible(true);
+        if (entity instanceof Mob mob) mob.setAggressive(true);
         if (entity.getAttribute(Attribute.MOVEMENT_SPEED) != null) entity.getAttribute(Attribute.MOVEMENT_SPEED).setBaseValue(speed);
         if (entity.getAttribute(Attribute.MAX_HEALTH) != null) { entity.getAttribute(Attribute.MAX_HEALTH).setBaseValue(health); entity.setHealth(Math.min(health, entity.getAttribute(Attribute.MAX_HEALTH).getValue())); }
         if (entity.getAttribute(Attribute.ATTACK_DAMAGE) != null) entity.getAttribute(Attribute.ATTACK_DAMAGE).setBaseValue(damage);
@@ -101,6 +122,46 @@ public final class Paper263VersionSupport extends VersionSupport {
         new com.andrei1058.bedwars.api.entity.Despawnable(entity, team, despawn, name,
                 type == EntityType.SILVERFISH ? com.andrei1058.bedwars.api.events.player.PlayerKillEvent.PlayerKillCause.SILVERFISH_FINAL_KILL : com.andrei1058.bedwars.api.events.player.PlayerKillEvent.PlayerKillCause.IRON_GOLEM_FINAL_KILL,
                 type == EntityType.SILVERFISH ? com.andrei1058.bedwars.api.events.player.PlayerKillEvent.PlayerKillCause.SILVERFISH : com.andrei1058.bedwars.api.events.player.PlayerKillEvent.PlayerKillCause.IRON_GOLEM);
+        trackUtilityTargets((Mob) entity, team);
+    }
+    private void trackUtilityTargets(Mob mob, ITeam team) {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                Despawnable despawnable = getDespawnablesList().get(mob.getUniqueId());
+                if (mob.isDead() || despawnable == null || despawnable.getTeam() != team || team.getArena() == null) {
+                    cancel();
+                    return;
+                }
+                if (!mob.isValid()) return;
+                var followRange = mob.getAttribute(Attribute.FOLLOW_RANGE);
+                double range = followRange == null ? 16.0 : followRange.getValue();
+                double closestDistanceSquared = range * range;
+                Location mobLocation = mob.getLocation();
+                LivingEntity closestTarget = null;
+                for (Entity nearby : mob.getNearbyEntities(range, range, range)) {
+                    if (!(nearby instanceof LivingEntity living) || living == mob || !isValidUtilityTarget(team, living)) continue;
+                    double distanceSquared = mobLocation.distanceSquared(living.getLocation());
+                    if (distanceSquared <= closestDistanceSquared) {
+                        closestDistanceSquared = distanceSquared;
+                        closestTarget = living;
+                    }
+                }
+                if (mob.getTarget() != closestTarget) mob.setTarget(closestTarget);
+            }
+        }.runTaskTimer(getPlugin(), 1L, 10L);
+    }
+    private boolean isValidUtilityTarget(ITeam team, LivingEntity target) {
+        if (target == null || target.isDead() || !target.isValid()) return false;
+        if (target instanceof Player player) {
+            IArena arena = team.getArena();
+            if (arena == null) return false;
+            var playerId = player.getUniqueId();
+            return player.isOnline() && !team.wasMember(playerId)
+                    && !arena.isReSpawning(playerId) && !arena.isSpectator(playerId);
+        }
+        Despawnable targetDespawnable = getDespawnablesList().get(target.getUniqueId());
+        return targetDespawnable == null || targetDespawnable.getTeam() != team;
     }
     @Override public void minusAmount(Player p, ItemStack item, int amount) { int left = item.getAmount() - amount; if (left <= 0) { if (p.getInventory().getItemInOffHand().equals(item)) p.getInventory().setItemInOffHand(null); else p.getInventory().removeItem(item); } else item.setAmount(left); p.updateInventory(); }
     @Override public void setSource(TNTPrimed tnt, Player owner) { tnt.setSource(owner); }
@@ -117,16 +178,23 @@ public final class Paper263VersionSupport extends VersionSupport {
             resistance.setFloat(Blocks.END_STONE,endStoneBlast);
             resistance.setFloat(Blocks.GLASS,glassBlast);
             resistance.setFloat(Blocks.GLASS_PANE,glassBlast);
+            resistance.setFloat(Blocks.TINTED_GLASS,glassBlast);
             for(net.minecraft.world.level.block.Block block:Blocks.STAINED_GLASS.asList())resistance.setFloat(block,glassBlast);
             for(net.minecraft.world.level.block.Block block:Blocks.STAINED_GLASS_PANE.asList())resistance.setFloat(block,glassBlast);
         } catch (ReflectiveOperationException | IllegalArgumentException e) {
             getPlugin().getLogger().severe("Could not configure Paper 26.3 TNT blast resistance: "+e.getMessage());
         }
     }
-    @Override public void setBlockTeamColor(Block block, TeamColor color) { String type=block.getType().name(); if(type.contains("GLASS")) block.setType(color.glassMaterial()); else if(type.endsWith("_TERRACOTTA")) block.setType(color.glazedTerracottaMaterial()); else if(type.endsWith("_WOOL")) block.setType(color.woolMaterial()); }
+    @Override public void setBlockTeamColor(Block block, TeamColor color) { String type=block.getType().name(); if(type.contains("STAINED_GLASS")||type.equals("GLASS")) block.setType(color.glassMaterial()); else if(type.endsWith("_TERRACOTTA")) block.setType(color.glazedTerracottaMaterial()); else if(type.endsWith("_WOOL")) block.setType(color.woolMaterial()); }
     @Override public void setCollide(Player p, IArena arena, boolean value) { p.setCollidable(value); if(arena!=null) arena.updateSpectatorCollideRule(p,value); }
 
-    @Override public ItemStack addCustomData(ItemStack item, String data) { ItemMeta meta=item.getItemMeta(); meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, data); item.setItemMeta(meta); return item; }
+    @Override public ItemStack addCustomData(ItemStack item, String data) {
+        if (item.isEmpty()) return item;
+        if (!item.editPersistentDataContainer(container -> container.set(itemKey, PersistentDataType.STRING, data))) {
+            throw new IllegalStateException("Could not add custom data to " + item.getType());
+        }
+        return item;
+    }
     @Override public ItemStack setTag(ItemStack item, String key, String value) {
         ItemMeta meta=item.getItemMeta();
         if(meta instanceof PotionMeta potionMeta) {
@@ -160,8 +228,45 @@ public final class Paper263VersionSupport extends VersionSupport {
     @Override public void setJoinSignBackground(BlockState state, Material material){if(state.getBlockData() instanceof WallSign sign)state.getBlock().getRelative(sign.getFacing().getOppositeFace()).setType(material);}
     @Override public String getShopUpgradeIdentifier(ItemStack item){return Objects.toString(item==null||!item.hasItemMeta()?null:item.getItemMeta().getPersistentDataContainer().get(upgradeKey,PersistentDataType.STRING), "null");}
     @Override public ItemStack setShopUpgradeIdentifier(ItemStack item,String identifier){ItemMeta meta=item.getItemMeta();meta.getPersistentDataContainer().set(upgradeKey,PersistentDataType.STRING,identifier);item.setItemMeta(meta);return item;}
-    @Override public ItemStack getPlayerHead(Player player, ItemStack copyTagFrom) { ItemStack head=new ItemStack(Material.PLAYER_HEAD); SkullMeta meta=(SkullMeta)head.getItemMeta(); meta.setOwningPlayer(player); if(copyTagFrom!=null&&copyTagFrom.hasItemMeta()) meta.setDisplayName(copyTagFrom.getItemMeta().getDisplayName()); head.setItemMeta(meta);return head; }
-    @Override public void sendPlayerSpawnPackets(Player player, IArena arena) { for(Player receiver:player.getWorld().getPlayers()) if(receiver!=player) receiver.showPlayer(getPlugin(),player); }
+    @Override public ItemStack getPlayerHead(Player player, ItemStack copyTagFrom) {
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        ItemMeta sourceMeta = copyTagFrom == null ? null : copyTagFrom.getItemMeta();
+        ItemMeta headMeta = sourceMeta == null
+                ? head.getItemMeta()
+                : Bukkit.getItemFactory().asMetaFor(sourceMeta, Material.PLAYER_HEAD);
+        if (!(headMeta instanceof SkullMeta skullMeta)) {
+            throw new IllegalStateException("Paper did not provide SkullMeta for PLAYER_HEAD");
+        }
+        skullMeta.setOwningPlayer(player);
+        head.setItemMeta(skullMeta);
+        return head;
+    }
+    @Override public void sendPlayerSpawnPackets(Player player, IArena arena) {
+        if (player == null || arena == null || !arena.isPlayer(player)
+                || arena.getRespawnSessions().containsKey(player)) return;
+        for (Player receiver : arena.getPlayers()) {
+            if (receiver == null || receiver.equals(player) || arena.getRespawnSessions().containsKey(receiver)
+                    || !receiver.getWorld().equals(player.getWorld())
+                    || receiver.getLocation().distanceSquared(player.getLocation())
+                    > (double) arena.getRenderDistance() * arena.getRenderDistance()) continue;
+            receiver.showPlayer(getPlugin(), player);
+            if (receiver.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
+                hideArmor(receiver, player);
+            } else {
+                player.showPlayer(getPlugin(), receiver);
+                showArmor(receiver, player);
+            }
+        }
+        for (Player spectator : arena.getSpectators()) {
+            if (spectator == null || spectator.equals(player)) continue;
+            player.hidePlayer(getPlugin(), spectator);
+            if (spectator.getWorld().equals(player.getWorld())
+                    && spectator.getLocation().distanceSquared(player.getLocation())
+                    <= (double) arena.getRenderDistance() * arena.getRenderDistance()) {
+                spectator.showPlayer(getPlugin(), player);
+            }
+        }
+    }
     @Override public String getInventoryName(InventoryEvent event) { return event.getView().getTitle(); }
     @Override public void setUnbreakable(ItemMeta meta) { meta.setUnbreakable(true); }
     @Override public int getVersion(){return 10;}

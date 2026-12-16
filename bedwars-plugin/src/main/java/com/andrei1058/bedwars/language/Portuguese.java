@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 public class Portuguese extends Language {
 
     public Portuguese() {
-        super(BedWars.plugin, "pt");
+        super(BedWars.plugin, "pt", BedWars.getBedWarsDataFolder());
         YamlConfiguration yml = getYml();
         yml.options().copyDefaults(true);
         yml.addDefault(Messages.PREFIX, "");
@@ -128,6 +128,7 @@ public class Portuguese extends Language {
         yml.addDefault(Messages.ARENA_STATUS_RESTARTING_NAME, "&4Reiniciando");
         yml.addDefault(Messages.ARENA_STATUS_WAITING_NAME, "&2Esperando §c{full}");
         yml.addDefault(Messages.ARENA_STATUS_STARTING_NAME, "&6Iniciando §c{full}");
+        yml.addDefault(Messages.ARENA_DISPLAY_GROUP_PATH + "trios", "Trios");
         yml.addDefault(Messages.ARENA_GUI_INV_NAME, "&8Clique para entrar!");
         yml.addDefault(Messages.ARENA_GUI_ARENA_CONTENT_NAME, "&a&l{name}");
         yml.addDefault(Messages.ARENA_GUI_ARENA_CONTENT_LORE, Arrays.asList("", "&7Status: {status}", "&7Jogadores: &f{on}&7/&f{max}", "&7Tipo: &a{group}", "", "&aBotão esquerdo para entrar.", "&eBotão direito para assistir."));
@@ -297,8 +298,8 @@ public class Portuguese extends Language {
         yml.addDefault(Messages.GENERAL_CONFIGURATION_LOBBY_ITEMS_LORE.replace("%path%", "stats"), Collections.singletonList("&fBotão direito para ver estatísticas! "));
         yml.addDefault(Messages.GENERAL_CONFIGURATION_LOBBY_ITEMS_NAME.replace("%path%", "arena-selector"), "&eSeletor de Arena");
         yml.addDefault(Messages.GENERAL_CONFIGURATION_LOBBY_ITEMS_LORE.replace("%path%", "arena-selector"), Collections.singletonList("&fBotão direito para escolher arena."));
-        yml.addDefault(Messages.GENERAL_CONFIGURATION_LOBBY_ITEMS_NAME.replace("%path%", "leave"), "&eSair do BedWars");
-        yml.addDefault(Messages.GENERAL_CONFIGURATION_LOBBY_ITEMS_LORE.replace("%path%", "leave"), Collections.singletonList("&fBotão direito para sair do BedWars!"));
+        yml.addDefault(Messages.GENERAL_CONFIGURATION_LOBBY_ITEMS_NAME.replace("%path%", "leave"), "&cSair do Minigames");
+        yml.addDefault(Messages.GENERAL_CONFIGURATION_LOBBY_ITEMS_LORE.replace("%path%", "leave"), Collections.singletonList("&fBotão direito para sair do Minigames!"));
         /* Pre Game Command Items */
         yml.addDefault(Messages.GENERAL_CONFIGURATION_WAITING_ITEMS_NAME.replace("%path%", "stats"), "&eEstatísticas");
         yml.addDefault(Messages.GENERAL_CONFIGURATION_WAITING_ITEMS_LORE.replace("%path%", "stats"), Collections.singletonList("&fBotão direito para ver estatísticas!"));
@@ -341,62 +342,44 @@ public class Portuguese extends Language {
         yml.addDefault(Messages.SCOREBOARD_DEFAULT_WAITING, Arrays.asList(
                 "&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&l{poweredBy},&f&l{poweredBy},&f&l{poweredBy},&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&l{poweredBy},&e&l{poweredBy},&e&l{poweredBy}",
                 "&7{date} &8{server}",
-                "",
                 "&fMapa: &a{map}",
-                "",
-                "&fJogadores: &a{on}/{max}",
-                "",
-                "&fEsperando,&fEsperando.,&fEsperando..,&fEsperando...",
-                "",
                 "&fModo: &a{group}",
-                "&fVersão: &7{version}",
-                "",
-                "&e{serverIp}")
+                "&fJogadores: &a{on}/{max}",
+                "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}",
+                "&fEsperando,&fEsperando.,&fEsperando..,&fEsperando...",
+                "&fVersão: &7{version}")
         );
         yml.addDefault(Messages.SCOREBOARD_DEFAULT_WAITING_SPEC, Arrays.asList(
                 "&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&l{poweredBy},&f&l{poweredBy},&f&l{poweredBy},&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&l{poweredBy},&e&l{poweredBy},&e&l{poweredBy}",
                 "&7{date} &8{server}",
                 "&o&7Spectating",
                 "&fMapa: &a{map}",
-                "",
-                "&fJogadores: &a{on}/{max}",
-                "",
-                "&fEsperando,&fEsperando.,&fEsperando..,&fEsperando...",
-                "",
                 "&fModo: &a{group}",
-                "&fVersão: &7{version}",
-                "",
-                "&e{serverIp}")
+                "&fJogadores: &a{on}/{max}",
+                "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}",
+                "&fEsperando,&fEsperando.,&fEsperando..,&fEsperando...",
+                "&fVersão: &7{version}")
         );
         yml.addDefault(Messages.SCOREBOARD_DEFAULT_STARTING, Arrays.asList(
                 "&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&l{poweredBy},&f&l{poweredBy},&f&l{poweredBy},&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&l{poweredBy},&e&l{poweredBy},&e&l{poweredBy}",
                 "&7{date} &8{server}",
-                "",
                 "&fMapa: &a{map}",
-                "",
-                "&fJogadores: &a{on}/{max}",
-                "",
-                "&fInicio em &a{time}s",
-                "",
                 "&fModo: &a{group}",
-                "&fVersão: &7{version}",
-                "",
-                "&e{serverIp}")
+                "&fJogadores: &a{on}/{max}",
+                "&fInicio em &a{time}s",
+                "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}",
+                "&fVersão: &7{version}")
         );
         yml.addDefault(Messages.SCOREBOARD_DEFAULT_STARTING_SPEC, Arrays.asList(
                 "&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&l{poweredBy},&f&l{poweredBy},&f&l{poweredBy},&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&l{poweredBy},&e&l{poweredBy},&e&l{poweredBy}",
                 "&7{date} &8{server}",
                 "&o&7Spectating",
                 "&fMapa: &a{map}",
-                "",
-                "&fJogadores: &a{on}/{max}",
-                "",
-                "&fInicio em &a{time}s",
-                "",
                 "&fModo: &a{group}",
-                "&fVersão: &7{version}",
-                "",
-                "&e{serverIp}")
+                "&fJogadores: &a{on}/{max}",
+                "&fInicio em &a{time}s",
+                "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}", "{team}",
+                "&fVersão: &7{version}")
         );
         yml.addDefault(Messages.SCOREBOARD_DEFAULT_PLAYING, Arrays.asList(
                 "&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&lBED WARS,&f&l{poweredBy},&f&l{poweredBy},&f&l{poweredBy},&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&lBED WARS,&e&l{poweredBy},&e&l{poweredBy},&e&l{poweredBy}",
@@ -713,7 +696,7 @@ public class Portuguese extends Language {
                 ""
         ));
         yml.addDefault(Messages.FORMATTING_SB_TAB_LOBBY_PREFIX, List.of("{vPrefix}"));
-        yml.addDefault(Messages.FORMATTING_SB_TAB_LOBBY_SUFFIX, List.of(" {level}"));
+        yml.addDefault(Messages.FORMATTING_SB_TAB_LOBBY_SUFFIX, List.of(" {levelGlyph}"));
         // player waiting lobby
         yml.addDefault(Messages.FORMATTING_SB_TAB_WAITING_HEADER, List.of(
                 "                                                                                                        ",
@@ -1017,6 +1000,8 @@ public class Portuguese extends Language {
                 "&7segundos após o consumo.", "", "{quick_buy}", "{buy_status}"));
         addContentMessages(yml, "sponge", ConfigPath.SHOP_PATH_CATEGORY_UTILITY, "{color}Esponja", Arrays.asList("&7Preço: {cost} {currency}", "", "&7Ótimo para absorver a água.",
                 "", "{quick_buy}", "{buy_status}"));
+        addContentMessages(yml, "tower", ConfigPath.SHOP_PATH_CATEGORY_UTILITY, "{color}Torre Pop-up Compacta", Arrays.asList("&7Preço: {cost} {currency}", "",
+                "&7Coloque uma torre defensiva", "&7compacta no caminho!", "", "{quick_buy}", "{buy_status}"));
 
         //
         yml.addDefault(Messages.MEANING_NO_TRAP, "Sem armadilha!");
@@ -1045,7 +1030,10 @@ public class Portuguese extends Language {
         yml.addDefault(Messages.UPGRADES_CATEGORY_ITEM_LORE_PATH + "traps", Arrays.asList("&7As armadilhas compradas serão", "&7enfileiradas abaixo.", "", "&eClique para navegar!"));
         yml.addDefault(Messages.UPGRADES_UPGRADE_TIER_ITEM_NAME.replace("{name}", "swords").replace("{tier}", "tier-1"), "{color}Espadas Afiadas");
         yml.addDefault(Messages.UPGRADES_UPGRADE_TIER_ITEM_LORE.replace("{name}", "swords"),
-                Arrays.asList("&7Todas as espadas do seu time irão ter o", "&7encantamento Afiação I permanentemente.", "", "{tier_1_color}Preço: &b{tier_1_cost} {tier_1_currency}", ""));
+                Arrays.asList("&7Todas as espadas do seu time irão ter", "&7Afiação I e depois Afiação II.", "",
+                        "{tier_1_color}Nível I: &b{tier_1_cost} {tier_1_currency}",
+                        "{tier_2_color}Nível II: &b{tier_2_cost} {tier_2_currency}", ""));
+        yml.addDefault(Messages.UPGRADES_UPGRADE_TIER_ITEM_NAME.replace("{name}", "swords").replace("{tier}", "tier-2"), "{color}Espadas Afiadas II");
         yml.addDefault(Messages.UPGRADES_UPGRADE_TIER_ITEM_NAME.replace("{name}", "armor").replace("{tier}", "tier-1"), "{color}Armadura Reforçada I");
         yml.addDefault(Messages.UPGRADES_UPGRADE_TIER_ITEM_LORE.replace("{name}", "armor"),
                 Arrays.asList("&7Sua equipe ganha permanentemente", "&7proteção em toda a armadura!", "", "{tier_1_color}Nível 1: Proteção I, &b{tier_1_cost} {tier_1_currency}",

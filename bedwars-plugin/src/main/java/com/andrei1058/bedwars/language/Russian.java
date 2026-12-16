@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 public class Russian extends Language{
 
     public Russian() {
-        super(BedWars.plugin, "ru");
+        super(BedWars.plugin, "ru", BedWars.getBedWarsDataFolder());
         YamlConfiguration yml = getYml();
         yml.addDefault(Messages.PREFIX, "");
         yml.addDefault("name", "Pусский");

@@ -1,0 +1,977 @@
+# A drawn dialog: Studio's dialog editor document, as YAML.
+# Edit it with /de edit, or by hand here and run /de reload: a changed
+# file is redrawn by Studio (resourcepack.ai), which needs the internet.
+# Exported from resourcepack.ai.
+{
+  "title": "Melhorias do time",
+  "hideTitle": true,
+  "externalTitle": "Melhorias do time",
+  "style": "dialog",
+  "document": {
+    "column": [
+      {
+        "row": [
+          {
+            "text": "Melhorias do time",
+            "style": "heading",
+            "align": "left",
+            "scale": 1,
+            "w": "grow"
+          },
+          {
+            "row": [
+              {
+                "text": "{bwm_diamond}",
+                "style": "body",
+                "align": "center",
+                "scale": 1,
+                "icon": "item:diamond",
+                "w": "fit"
+              }
+            ],
+            "w": "fit",
+            "h": "fit",
+            "gap": 0,
+            "pad": 3,
+            "align": "center",
+            "cross": "center",
+            "surface": "inset",
+            "name": "Total de diamantes"
+          },
+          {
+            "icon": "ui:close",
+            "size": 9,
+            "name": "Fechar",
+            "onClick": {
+              "action": "run_command",
+              "value": "[bedwarsandminigames:close]"
+            },
+            "tooltip": "Fechar a tela de melhorias do time."
+          }
+        ],
+        "w": "grow",
+        "h": 18,
+        "gap": 4,
+        "pad": 0,
+        "align": "start",
+        "cross": "center",
+        "name": "Cabeçalho"
+      },
+      {
+        "column": [
+          {
+            "row": [
+              {
+                "row": [
+                  {
+                    "column": [
+                      {
+                        "icon": "item:iron_sword",
+                        "size": 16
+                      }
+                    ],
+                    "w": 24,
+                    "h": 24,
+                    "gap": 0,
+                    "pad": 1,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "dark",
+                    "name": "Ícone de Espadas Afiadas"
+                  },
+                  {
+                    "column": [
+                      {
+                        "text": "{bwm_upgrades_1_label}",
+                        "style": "heading",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      },
+                      {
+                        "row": [
+                          {
+                            "column": [
+                              {
+                                "text": "I",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível I"
+                          }
+                        ],
+                        "w": "fit",
+                        "h": 15,
+                        "gap": 2,
+                        "pad": 1,
+                        "align": "start",
+                        "cross": "center",
+                        "surface": "well",
+                        "name": "Níveis"
+                      }
+                    ],
+                    "w": "grow",
+                    "h": "fit",
+                    "gap": 1,
+                    "pad": 0,
+                    "align": "start",
+                    "cross": "start"
+                  },
+                  {
+                    "row": [
+                      {
+                        "text": "{bwm_upgrades_1_cost}",
+                        "style": "body",
+                        "align": "center",
+                        "scale": 1,
+                        "icon": "ui:gem",
+                        "w": "fit"
+                      }
+                    ],
+                    "w": 40,
+                    "h": 22,
+                    "gap": 0,
+                    "pad": 2,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "sheet",
+                    "name": "Custo"
+                  }
+                ],
+                "w": 192,
+                "h": 36,
+                "gap": 4,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "sheet",
+                "name": "Espadas Afiadas",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:upgrade_buy] upgrade-swords"
+                },
+                "tooltip": "Comprar ou melhorar Espadas Afiadas para todo o time."
+              },
+              {
+                "row": [
+                  {
+                    "column": [
+                      {
+                        "icon": "item:iron_chestplate",
+                        "size": 16
+                      }
+                    ],
+                    "w": 24,
+                    "h": 24,
+                    "gap": 0,
+                    "pad": 1,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "dark",
+                    "name": "Ícone de Armadura Reforç"
+                  },
+                  {
+                    "column": [
+                      {
+                        "text": "{bwm_upgrades_2_label}",
+                        "style": "heading",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      },
+                      {
+                        "row": [
+                          {
+                            "column": [
+                              {
+                                "text": "I",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível I"
+                          },
+                          {
+                            "column": [
+                              {
+                                "text": "II",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível II"
+                          },
+                          {
+                            "column": [
+                              {
+                                "text": "III",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível III"
+                          },
+                          {
+                            "column": [
+                              {
+                                "text": "IV",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível IV"
+                          }
+                        ],
+                        "w": "fit",
+                        "h": 15,
+                        "gap": 2,
+                        "pad": 1,
+                        "align": "start",
+                        "cross": "center",
+                        "surface": "well",
+                        "name": "Níveis"
+                      }
+                    ],
+                    "w": "grow",
+                    "h": "fit",
+                    "gap": 1,
+                    "pad": 0,
+                    "align": "start",
+                    "cross": "start"
+                  },
+                  {
+                    "row": [
+                      {
+                        "text": "{bwm_upgrades_2_cost}",
+                        "style": "body",
+                        "align": "center",
+                        "scale": 1,
+                        "icon": "ui:gem",
+                        "w": "fit"
+                      }
+                    ],
+                    "w": 40,
+                    "h": 22,
+                    "gap": 0,
+                    "pad": 2,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "sheet",
+                    "name": "Custo"
+                  }
+                ],
+                "w": 192,
+                "h": 36,
+                "gap": 4,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "sheet",
+                "name": "Armadura Reforçada",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:upgrade_buy] upgrade-armor"
+                },
+                "tooltip": "Comprar ou melhorar a proteção da armadura do time."
+              }
+            ],
+            "w": 388,
+            "h": 36,
+            "gap": 4,
+            "pad": 0,
+            "align": "start",
+            "cross": "center"
+          },
+          {
+            "row": [
+              {
+                "row": [
+                  {
+                    "column": [
+                      {
+                        "icon": "item:golden_pickaxe",
+                        "size": 16
+                      }
+                    ],
+                    "w": 24,
+                    "h": 24,
+                    "gap": 0,
+                    "pad": 1,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "dark",
+                    "name": "Ícone de Minerador Manía"
+                  },
+                  {
+                    "column": [
+                      {
+                        "text": "{bwm_upgrades_3_label}",
+                        "style": "heading",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      },
+                      {
+                        "row": [
+                          {
+                            "column": [
+                              {
+                                "text": "I",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível I"
+                          },
+                          {
+                            "column": [
+                              {
+                                "text": "II",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível II"
+                          }
+                        ],
+                        "w": "fit",
+                        "h": 15,
+                        "gap": 2,
+                        "pad": 1,
+                        "align": "start",
+                        "cross": "center",
+                        "surface": "well",
+                        "name": "Níveis"
+                      }
+                    ],
+                    "w": "grow",
+                    "h": "fit",
+                    "gap": 1,
+                    "pad": 0,
+                    "align": "start",
+                    "cross": "start"
+                  },
+                  {
+                    "row": [
+                      {
+                        "text": "{bwm_upgrades_3_cost}",
+                        "style": "body",
+                        "align": "center",
+                        "scale": 1,
+                        "icon": "ui:gem",
+                        "w": "fit"
+                      }
+                    ],
+                    "w": 40,
+                    "h": 22,
+                    "gap": 0,
+                    "pad": 2,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "sheet",
+                    "name": "Custo"
+                  }
+                ],
+                "w": 192,
+                "h": 36,
+                "gap": 4,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "sheet",
+                "name": "Minerador Maníaco",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:upgrade_buy] upgrade-miner"
+                },
+                "tooltip": "Aumentar a velocidade de mineração da equipe."
+              },
+              {
+                "row": [
+                  {
+                    "column": [
+                      {
+                        "icon": "img:d2k3snxgr",
+                        "size": 16
+                      }
+                    ],
+                    "w": 24,
+                    "h": 24,
+                    "gap": 0,
+                    "pad": 1,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "dark",
+                    "name": "Ícone de Forja"
+                  },
+                  {
+                    "column": [
+                      {
+                        "text": "{bwm_upgrades_4_label}",
+                        "style": "heading",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      },
+                      {
+                        "row": [
+                          {
+                            "column": [
+                              {
+                                "text": "I",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível I"
+                          },
+                          {
+                            "column": [
+                              {
+                                "text": "II",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível II"
+                          },
+                          {
+                            "column": [
+                              {
+                                "text": "III",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível III"
+                          },
+                          {
+                            "column": [
+                              {
+                                "text": "IV",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível IV"
+                          }
+                        ],
+                        "w": "fit",
+                        "h": 15,
+                        "gap": 2,
+                        "pad": 1,
+                        "align": "start",
+                        "cross": "center",
+                        "surface": "well",
+                        "name": "Níveis"
+                      }
+                    ],
+                    "w": "grow",
+                    "h": "fit",
+                    "gap": 1,
+                    "pad": 0,
+                    "align": "start",
+                    "cross": "start"
+                  },
+                  {
+                    "row": [
+                      {
+                        "text": "{bwm_upgrades_4_cost}",
+                        "style": "body",
+                        "align": "center",
+                        "scale": 1,
+                        "icon": "ui:gem",
+                        "w": "fit"
+                      }
+                    ],
+                    "w": 40,
+                    "h": 22,
+                    "gap": 0,
+                    "pad": 2,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "sheet",
+                    "name": "Custo"
+                  }
+                ],
+                "w": 192,
+                "h": 36,
+                "gap": 4,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "sheet",
+                "name": "Forja",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:upgrade_buy] upgrade-forge"
+                },
+                "tooltip": "Melhorar a produção de recursos da base."
+              }
+            ],
+            "w": 388,
+            "h": 36,
+            "gap": 4,
+            "pad": 0,
+            "align": "start",
+            "cross": "center"
+          },
+          {
+            "row": [
+              {
+                "row": [
+                  {
+                    "column": [
+                      {
+                        "icon": "img:diw937nuv",
+                        "size": 16
+                      }
+                    ],
+                    "w": 24,
+                    "h": 24,
+                    "gap": 0,
+                    "pad": 1,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "dark",
+                    "name": "Ícone de Cura na Base"
+                  },
+                  {
+                    "column": [
+                      {
+                        "text": "{bwm_upgrades_5_label}",
+                        "style": "heading",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      },
+                      {
+                        "row": [
+                          {
+                            "column": [
+                              {
+                                "text": "I",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível I"
+                          }
+                        ],
+                        "w": "fit",
+                        "h": 15,
+                        "gap": 2,
+                        "pad": 1,
+                        "align": "start",
+                        "cross": "center",
+                        "surface": "well",
+                        "name": "Níveis"
+                      }
+                    ],
+                    "w": "grow",
+                    "h": "fit",
+                    "gap": 1,
+                    "pad": 0,
+                    "align": "start",
+                    "cross": "start"
+                  },
+                  {
+                    "row": [
+                      {
+                        "text": "{bwm_upgrades_5_cost}",
+                        "style": "body",
+                        "align": "center",
+                        "scale": 1,
+                        "icon": "ui:gem",
+                        "w": "fit"
+                      }
+                    ],
+                    "w": 40,
+                    "h": 22,
+                    "gap": 0,
+                    "pad": 2,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "sheet",
+                    "name": "Custo"
+                  }
+                ],
+                "w": 192,
+                "h": 36,
+                "gap": 4,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "sheet",
+                "name": "Cura na Base",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:upgrade_buy] upgrade-heal-pool"
+                },
+                "tooltip": "Regenerar aliados que estiverem na base."
+              },
+              {
+                "row": [
+                  {
+                    "column": [
+                      {
+                        "icon": "img:ddn707no2",
+                        "size": 16
+                      }
+                    ],
+                    "w": 24,
+                    "h": 24,
+                    "gap": 0,
+                    "pad": 1,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "dark",
+                    "name": "Ícone de Dragon Buff"
+                  },
+                  {
+                    "column": [
+                      {
+                        "text": "{bwm_upgrades_6_label}",
+                        "style": "heading",
+                        "align": "left",
+                        "scale": 1,
+                        "w": "grow"
+                      },
+                      {
+                        "row": [
+                          {
+                            "column": [
+                              {
+                                "text": "I",
+                                "style": "body",
+                                "align": "center",
+                                "scale": 1,
+                                "w": "grow"
+                              }
+                            ],
+                            "w": 16,
+                            "h": 15,
+                            "gap": 0,
+                            "pad": 0,
+                            "align": "center",
+                            "cross": "center",
+                            "name": "Nível I"
+                          }
+                        ],
+                        "w": "fit",
+                        "h": 15,
+                        "gap": 2,
+                        "pad": 1,
+                        "align": "start",
+                        "cross": "center",
+                        "surface": "well",
+                        "name": "Níveis"
+                      }
+                    ],
+                    "w": "grow",
+                    "h": "fit",
+                    "gap": 1,
+                    "pad": 0,
+                    "align": "start",
+                    "cross": "start"
+                  },
+                  {
+                    "row": [
+                      {
+                        "text": "{bwm_upgrades_6_cost}",
+                        "style": "body",
+                        "align": "center",
+                        "scale": 1,
+                        "icon": "ui:gem",
+                        "w": "fit"
+                      }
+                    ],
+                    "w": 40,
+                    "h": 22,
+                    "gap": 0,
+                    "pad": 2,
+                    "align": "center",
+                    "cross": "center",
+                    "surface": "sheet",
+                    "name": "Custo"
+                  }
+                ],
+                "w": 192,
+                "h": 36,
+                "gap": 4,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "sheet",
+                "name": "Dragon Buff",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:upgrade_buy] upgrade-dragon"
+                },
+                "tooltip": "Aumentar a força dos dragões do time no fim da partida."
+              }
+            ],
+            "w": 388,
+            "h": 36,
+            "gap": 4,
+            "pad": 0,
+            "align": "start",
+            "cross": "center"
+          }
+        ],
+        "w": 388,
+        "h": 114,
+        "gap": 3,
+        "pad": 0,
+        "align": "start",
+        "cross": "center",
+        "name": "Melhorias"
+      },
+      {
+        "column": [
+          {
+            "row": [
+              {
+                "text": "Armadilhas [{bwm_traps_1_queued}/{bwm_traps_1_queue_limit}]",
+                "style": "heading",
+                "align": "left",
+                "scale": 1,
+                "w": "grow"
+              },
+              {
+                "row": [
+                  {
+                    "text": "Próxima",
+                    "style": "muted",
+                    "align": "right",
+                    "scale": 1,
+                    "w": "fit"
+                  },
+                  {
+                    "text": "{bwm_traps_1_cost} Diamante",
+                    "style": "muted",
+                    "align": "center",
+                    "scale": 1,
+                    "icon": "ui:gem",
+                    "w": "fit"
+                  }
+                ],
+                "w": "fit",
+                "h": "fit",
+                "gap": 3,
+                "pad": 2,
+                "align": "center",
+                "cross": "center",
+                "surface": "well",
+                "name": "Próxima armadilha"
+              }
+            ],
+            "w": "grow",
+            "h": "fit",
+            "gap": 4,
+            "pad": 0,
+            "align": "start",
+            "cross": "center"
+          },
+          {
+            "row": [
+              {
+                "button": "Cegueira",
+                "color": "#c6c6c6",
+                "look": "light",
+                "w": "grow",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:trap_buy] base-trap-1"
+                },
+                "tooltip": "Comprar a armadilha Cegueira para a defesa do time."
+              },
+              {
+                "button": "Contra-ataque",
+                "color": "#c6c6c6",
+                "look": "light",
+                "w": "grow",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:trap_buy] base-trap-2"
+                },
+                "tooltip": "Comprar a armadilha Contra-ataque para a defesa do time."
+              },
+              {
+                "button": "Alarme",
+                "color": "#c6c6c6",
+                "look": "light",
+                "w": "grow",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:trap_buy] base-trap-3"
+                },
+                "tooltip": "Comprar a armadilha Alarme para a defesa do time."
+              },
+              {
+                "button": "Fadiga",
+                "color": "#c6c6c6",
+                "look": "light",
+                "w": "grow",
+                "onClick": {
+                  "action": "run_command",
+                  "value": "[bedwarsandminigames:trap_buy] base-trap-4"
+                },
+                "tooltip": "Comprar a armadilha Fadiga para a defesa do time."
+              }
+            ],
+            "w": "grow",
+            "h": "fit",
+            "gap": 3,
+            "pad": 0,
+            "align": "start",
+            "cross": "center"
+          }
+        ],
+        "w": 388,
+        "h": 43,
+        "gap": 2,
+        "pad": 3,
+        "align": "start",
+        "cross": "center",
+        "surface": "sheet",
+        "name": "Armadilhas"
+      }
+    ],
+    "w": 388,
+    "h": 183,
+    "gap": 4,
+    "pad": 0,
+    "align": "center",
+    "cross": "center",
+    "name": "BedWars · Melhorias do t"
+  },
+  "contentWidth": 388,
+  "columns": 2,
+  "hideFooter": true,
+  "canCloseWithEscape": true,
+  "pause": true,
+  "showWarning": false,
+  "afterAction": "none",
+  "drawButtons": true,
+  "nudge": {
+    "x": 0,
+    "y": 0
+  },
+  "buttons": [],
+  "inputs": [],
+  "studioImages": [
+    {
+      "id": "d2k3snxgr",
+      "name": "fornalha",
+      "png": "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"
+    },
+    {
+      "id": "diw937nuv",
+      "name": "beacon-64",
+      "png": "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"
+    },
+    {
+      "id": "ddn707no2",
+      "name": "dragon_egg-64",
+      "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAM8klEQVR4Ae3B33JcWXnG4d/7rbV3t1qNJGyL4s8UODmgoIpcA7oUuBK1roRwJek554CDVIpUKhUIJIVnNB7JSN27917r++LtmR56jCTLHtscxM/DBx988MH/Z+Lv5MGDBwt3P+U5Mzt7+vTpgr8D8Z49ePBg4e6n3MDMzp4+fbrgPRLvyWx2sHD3U57L2RiV4oxyNkalOCMzO1utni14D8Q7NpsdLNz9lC/lbORsjEpxSnFuY2Znq9WzBe+QeEfm86OTUsqpez2RjEd+zIPykNGz6edcTp6yVYpTirPL3XGv/LT+0zIlzn5bfrPkHRBv2Xx+dFJKOQVOeM69svXIj2mazOXkKVulOKU4W+6Oe2Xrp/VnrG3FRb5Yds367OrqYslbJN6i+fxgUaufRvDCw/qIa65Y6ZpdTZORRCnOlrvjXtlllthnztpWjCICSWddd7XgLRFvwXx+dFJKOTXjxAzcg+91P2QWM0ZrW7HSNef2KbskIyJwr+zKOZNzohRnFBG4VyICs4SZLXPOZ1dXF0u+IfENzOdHJ6WUU+CE58zADGoNanVmsc/DeswsZoye5s94ms+ptbLl7mzlnGnbjJkY1ep0XU9EsJVzpm0zZuK5Zc757Pz8fMkbyryh+fzopJThNCJOJAHCHSIgghdWumaVr5nFPl1aA4KAnDO1OhHOKOdM22bMxKhWp+8HanW2JGGWAOEeNN7QdJMT5Dx69Ijz8/Mlb0C8pvn86KSUcgqcRAQRzkgSkgDxhSAiiAi2JCEJECMzkbNhJka1On0/UKuzJQmzhCRGEYF7Zb/us+/7DNMNXdvh7ktIZ1dXF0teQ+I1fLf9aFFr/VVVfcxzEl8TEYwkyDkxmWRSMiIgIhhFBKOmMZomIQl3p+t6+r4QEYwkkVLGLCGJiMC94u6M2miRjLU2DF5w53Gt9RdNM1Ep/ZJ7yryGg/6AOXM2tuFZfsbGNkhCCiKCiCAiMBNSEBG4Q4QwMyKCiCAi6PtCrY4ZuDu1OiNJmCUkMYoI3CsRwZYk1k1Hpw2jiMC9EhGYideReQMTn3DcH/MsX/IsPwOEJKQgIhhFBLVWhsGRBAhJSEFEEBHU6mxJwiwhiS8EUlBKZUsSZglJjCIC90pE8KaMe3r06NHJuln9nB0R4O5EOBCAkIycE5IYRQTuToQDAQjJMDMkASLCSCkjiYig1oLkQDCSREqZlDKSiAhqLdRaiAh2Rejn8/nRCfckXmE+PzqBeppzOpl1c2bdnK3LdMllumDLzJhMMpIYRQR9X6jV2ZKEJPZ8n4f1IaPP0mesdI17JSIYNY0Bwl1I4guBu+Pu3MYsYWZ8r/xgeci3zn5bfrPkDok7TKfzhbv/yp3HpTij5IkcmdHGNmysY8tMQBARSEISOSciIIKvRAQ/6D+ipaVQuIq/0MeGLUlICTAkAYEUSAEEEdxIEsdxzEfDD2mjfRzBL9p2omf1YsktMndy3APJkMSajnXb8f3hBwzRc5uIoNaKJIbBASEZUhARRAROZROVP6T/YksSZglJjCICswCCu0jiOL7Dw3LM1mfpUz5vPkUS9Nwqcw8RTgRIxo/7n7D1H+3vUIiIYFSrEyFSEpKICNwdSUgChCRmsYeRcCqjWexjlujSmlFE4F6JCMyM20iibRv+cfVjts7tEz7VJ6QkDPEqmTu0bWYYKrU6owjn35t/4zi+w2fpM0BIQgoigojAPZBESnwlIogIJPGwHvOwPgKBU/mR/wOz2AeHZ37J/9qfiAi2IqDWwAzMxEgSZom9vYbRHw//k72/fItP9QmvK/MKKQkwanW2nuZzchK1BhEChCSkQOJWEcG5fcJK1zysx8xixiz2KQys45pSB0LBrlKcLwgQkpGSGHVdYaqGq2HFlda8icw35F6RDEmAiIDJJOHuRAQ3WemaVb5mFvscDYcMDNxFEjk31Bpszcoee2WPa7sG41bu3Clxg/n86MQs/yoifiFBBEQEW2bCTERARABBRDCNKc2ekISZEQHuwW0GDUzrlF3Xds2WJCaTlum0JSUjZ4ON+Hb/bRpvGA0a6NXzt0StAdhJ00xOptPZH/q++z0vETvm86OTUsopcMJzZmAGtQa1OlspGSmJWoNana3DesRhPWQ1veLCLnEPvhBEBBHBy477Y3Y9yU+QRM6ZySSz1feFvh+Y+5x932d0bddc2RV3MUu0bSZn47llzvns/Px8yZcyO/p+8y+SkZKRs2Em3J1aK3dJyXih8sKsmzNjzrP8jGf5GSAkIQXTusdK19ykoSGljCQioO8rEPT9wMuu7Zoru+IubdvQtpmtvi8nV1frE0B8yXhJhFNKoVZn5A4RQjLukpJISew6KAe4VyKCL4gudewzZxb7bDU0DLnw5+kTJDGSgohC3w9spSQsiVdp24b5fI+2zYzabgLPEn0/8LLMLYahMAwFyZCEJKRERPAql+mS0WE9ZBThRIBkSGJta0b7PmfIhc/yU7bcHfdK0xi7UhJmAueFwXpe1rYNbZvZarsJTTdh1FvhJplXiHAiQDIkIYkIcOdv9GnD1mW64DJdsCvCiQDJkMTa1qxtzcjdca+8SrGep3vXuAdUXmjbhrbNbPV9oe0mND5hq1fPTTL3FOGYGZJwB3eeE5Kx1acNf57/idS33CXCaZqEO5TiuFfua7CBLbOEmWFmjPq+0PcDo5YJo149n6fPuU1mR9smag1qdW5jBhGBO0hCEhHgDma80KcNVF7JDNwrr8+QhMQLtVaGoafW4GWDBu6SeUlKIqVErUGtzq6IAMQowokAyZCEO7iDGa8tJVFr8GpGhNhydyRHEm/KuEVKIiVjl3vQ95WIYCvCca9EBCN3iBCScR9NY5iJu7Rtw2QyQTJG7k4pA+6Vu1zbNVd2xa6UxK7MDdo6oU8bbuMevCzCMTMk4Q4pGTlnanWGofAmcs5MJom/CkoZ2CWJm1zZFbskkbN4mXGDtk747tVHtHXCfZiJLTOQAgnMRNMkZrMJTZPZ1feVWoObmCWkjGSMaq2s1x19P7AliaYxJO7FjBtl7tDWCeu0xky4B1uH9YjRZbpgJIm2NSKCrWEoDEOhaTJNk2iaRNMkhqEyDIVRrU5KfMUsYWaM3IOuG0gpuIkZX3EPag1eJQJqDXYZ9yCJtk2Yia3DeshhPWKXJF42DIXVasOsmzNqmkTbNkjGXxk5N5gZI3enlAH3ypY7N3IPag22JHGTWoNSnIhgl/F1S+4giTc16+Y8uvgu7dWMUhxJmCUiEhFi5O6UMuBe2XIPhsGJCO4iiaYxzHgFLdmR2NH3/a9ns9nH083+4+z58cY2bKzDTJiJCIgIpjFlGlM2tmFjHWbCTNQaRPBCRLDrsB4xmviEg3LAZbpEEiN3p9ZCRPCyCL4y9zlttPTqMROSiIAISElIIgIiuIGWOeuXfd+dsSPzkouLi+UFF8uf8LOTQcMpcMJrqNW5jwgnAtyd+5j7nH3f59queT1a5sxZ13XLUvgbxi1+x78uu7z6eBpTpjFh18Y6NtbxJv67/QOX6ZK3SRKSuIkZH3ddt+QWmVfo1IGDFbHVqaPLHbcxE+7Brst0yWE9ZHSZLngbIkASOfPGMvfkHozMxMg92IoIIviKJNrWqDWo1Rldpgsu0wV3SUnUGtxHrQEEKQlJRPBGEncoZVg2zfRjiMfAY56LgAi+JgLcAwkkIQkzYSZqDe4SEaQkcjYk4R6MUhI5G+7BqI2WUWcdVZW/ErOyT0tLSQMREMFzWuasX2423T9zB3FP0+n8JKKeRnDCl1IyRrU6o5SMlMSuvq/cJSW+ZhicUdMYo2Fw7jL3Ofu+z7pZsc7XRMQSOOu6bsk9JO6plP73tZZfTyZTAScRYCZSEikZZkICSeyqNbiLGS/slX0ONkdc2zWjlMTIPbhLGy1ttAzqGaycdd36l6WU33NP4g3NZvOFFKeS2Ko1iAhSEpIY9X3lJm2bqDUAZ/RgfczoSX7CqGmM0TA4I0mkJCKCWoOtCS17tnd23n+y4A2Ib+jg4GDh7qc8V2tQqzMyEymJYXBu0raJUa2V0YP1MaMn+QmjpjFGw+CkJMzEyD2oNZBESnbWdasF34B4Sw4ODhbDUE9rdXYd1iMu0wUvaxpDErVWRg/Wx4ye5CeMcjZqDXIWu9yDCM76vlvwFoi3bDqdLdzjlC/9sP8Ro//Z+yO1OrvMhBSMHqyPGX3SfMIoIhg1jTGK4Dmddd1qwVsk3pHpdLZwj9Mf9j9i9Of5nxj1fWVXSrww7w65tmt69ezK2QCddd1qwTsg3rHv5O8vJt6efj47Z9T3lV1TNdQabOjZJYmU7KzrVgveIfGeHBwcLNz9tO8ru9ydXZJIyc66brXgPRDv2Ww2X7j7qXswcndGkkjJzrputeA9En8n0+ls4R6nEUFKdtZ1qwUffPDBBx+8X/8Hq+ockJtdWooAAAAASUVORK5CYII="
+    }
+  ]
+}

@@ -51,7 +51,7 @@ import static com.andrei1058.bedwars.BedWars.plugin;
 @SuppressWarnings("CallToPrintStackTrace")
 public class InternalAdapter extends RestoreAdapter {
 
-    public static File backupFolder = new File(BedWars.plugin.getDataFolder() + "/Cache");
+    public static File backupFolder = new File(BedWars.getBedWarsDataFolder(), "Cache");
     public InternalAdapter(Plugin plugin) {
         super(plugin);
     }
@@ -164,12 +164,22 @@ public class InternalAdapter extends RestoreAdapter {
                     if (hasMap) {
                         s.getPlayer().sendMessage(ChatColor.GREEN + "Loading " + s.getWorldName() + " from Bukkit worlds container.");
                         if (!WorldStorage.usesDimensionStorage()) deleteWorldTrash(s.getWorldName());
-                        World w = Bukkit.createWorld(wc);
+                        World existing = Bukkit.getWorld(s.getWorldName());
+                        World w = existing != null ? existing : Bukkit.createWorld(wc);
+                        if (w == null) {
+                            s.getPlayer().sendMessage(ChatColor.RED + "Nao foi possivel carregar o mundo " + s.getWorldName() + ".");
+                            s.close();
+                            return;
+                        }
                         w.setKeepSpawnInMemory(true);
                     } else {
                         try {
                             s.getPlayer().sendMessage(ChatColor.GREEN + "Creating a new void map: " + s.getWorldName());
                             World w = Bukkit.createWorld(wc);
+                            if (w == null) {
+                                s.close();
+                                return;
+                            }
                             w.setKeepSpawnInMemory(true);
                             Bukkit.getScheduler().runTaskLater(plugin, s::teleportPlayer, 20L);
                         } catch (Exception ex){
@@ -200,7 +210,20 @@ public class InternalAdapter extends RestoreAdapter {
     @Override
     public boolean isWorld(String name) {
         return WorldStorage.hasRegionFiles(WorldStorage.getWorldFolder(name))
-                || WorldStorage.hasRegionFiles(WorldStorage.getLegacyWorldFolder(name));
+                || WorldStorage.hasRegionFiles(WorldStorage.getLegacyWorldFolder(name))
+                || hasValidBackup(name);
+    }
+
+    private boolean hasValidBackup(String name) {
+        if (backupFolder == null) return false;
+        File backup = new File(backupFolder, name + ".zip");
+        if (!backup.isFile() || backup.length() == 0L) return false;
+        try (ZipFile zip = new ZipFile(backup)) {
+            return zip.size() > 0;
+        } catch (IOException ex) {
+            plugin.getLogger().warning("Cache de mundo invalido para " + name + ": " + ex.getMessage());
+            return false;
+        }
     }
 
     @Override
@@ -240,7 +263,7 @@ public class InternalAdapter extends RestoreAdapter {
 
     @Override
     public void convertWorlds() {
-        File dir = new File(plugin.getDataFolder(), "/Arenas");
+        File dir = new File(BedWars.getBedWarsDataFolder(), "/Arenas");
         if (dir.exists()) {
             List<File> files = new ArrayList<>();
             File[] fls = dir.listFiles();
@@ -317,39 +340,23 @@ public class InternalAdapter extends RestoreAdapter {
         }
     }
 
-    /**
-     * Restores legacy Paper worlds through Paper's importer and already migrated
-     * worlds directly into their dimension directory.
-     */
+    /** Restores cached worlds to the storage layout used by the running server. */
     private void installWorldBackup(File backup, String worldName) throws IOException {
         File legacyFolder = WorldStorage.getLegacyWorldFolder(worldName);
         if (!WorldStorage.usesDimensionStorage()) {
             FileUtils.deleteDirectory(legacyFolder);
-            extractWorldArchive(backup, legacyFolder);
+            extractWorldArchive(backup, legacyFolder, false);
             deleteWorldTrash(worldName);
             return;
         }
 
         File dimensionFolder = WorldStorage.getWorldFolder(worldName);
         FileUtils.deleteDirectory(dimensionFolder);
-        if (isDimensionArchive(backup)) {
-            extractWorldArchive(backup, dimensionFolder);
-            if (!legacyFolder.equals(dimensionFolder)) FileUtils.deleteDirectory(legacyFolder);
-        } else {
-            // Keep level.dat: Paper needs it to import this legacy folder into
-            // <level>/dimensions/<namespace>/<key> during WorldCreator load.
-            FileUtils.deleteDirectory(legacyFolder);
-            extractWorldArchive(backup, legacyFolder);
-        }
+        FileUtils.deleteDirectory(legacyFolder);
+        extractWorldArchive(backup, dimensionFolder, true);
     }
 
-    private boolean isDimensionArchive(File archive) throws IOException {
-        try (ZipFile zip = new ZipFile(archive)) {
-            return zip.getEntry("level.dat") == null && zip.getEntry("level.dat_old") == null;
-        }
-    }
-
-    private void extractWorldArchive(File archive, File destination) throws IOException {
+    private void extractWorldArchive(File archive, File destination, boolean dimensionFolder) throws IOException {
         Path root = destination.toPath().toAbsolutePath().normalize();
         Files.createDirectories(root);
         try (ZipFile zip = new ZipFile(archive)) {
@@ -357,7 +364,8 @@ public class InternalAdapter extends RestoreAdapter {
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
                 String entryName = entry.getName().replace('\\', '/');
-                if (isPlayerDataPath(entryName) || entryName.endsWith("/session.lock") || "session.lock".equals(entryName)) {
+                if (isPlayerDataPath(entryName) || isSessionLockPath(entryName)
+                        || dimensionFolder && isLegacyWorldMetadataPath(entryName)) {
                     continue;
                 }
 
@@ -375,6 +383,15 @@ public class InternalAdapter extends RestoreAdapter {
                 }
             }
         }
+    }
+
+    private boolean isSessionLockPath(String path) {
+        return "session.lock".equals(path) || path.endsWith("/session.lock");
+    }
+
+    private boolean isLegacyWorldMetadataPath(String path) {
+        return "level.dat".equals(path) || "level.dat_old".equals(path)
+                || "level.dat_mcr".equals(path) || "uid.dat".equals(path);
     }
 
     private boolean isPlayerDataPath(String path) {

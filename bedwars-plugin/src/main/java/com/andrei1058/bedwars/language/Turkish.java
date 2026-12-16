@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 public class Turkish extends Language {
 
     public Turkish() {
-        super(BedWars.plugin, "tr");
+        super(BedWars.plugin, "tr", BedWars.getBedWarsDataFolder());
 
         YamlConfiguration yml = getYml();
         yml.options().copyDefaults(true);

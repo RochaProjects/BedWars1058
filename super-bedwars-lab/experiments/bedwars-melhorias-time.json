@@ -1,0 +1,881 @@
+{
+  "column": [
+    {
+      "row": [
+        {
+          "text": "Melhorias do time",
+          "style": "heading",
+          "align": "left",
+          "scale": 1,
+          "w": "grow"
+        },
+        {
+          "row": [
+            {
+              "text": "0",
+              "style": "body",
+              "align": "center",
+              "scale": 1,
+              "icon": "item:diamond",
+              "w": "fit"
+            }
+          ],
+          "w": "fit",
+          "h": "fit",
+          "gap": 0,
+          "pad": 3,
+          "align": "center",
+          "cross": "center",
+          "surface": "inset",
+          "name": "Total de diamantes"
+        },
+        {
+          "icon": "ui:close",
+          "size": 9,
+          "name": "Fechar"
+        }
+      ],
+      "w": "grow",
+      "h": 18,
+      "gap": 4,
+      "pad": 0,
+      "align": "start",
+      "cross": "center",
+      "name": "Cabeçalho"
+    },
+    {
+      "column": [
+        {
+          "row": [
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "item:iron_sword",
+                      "size": 16
+                    }
+                  ],
+                  "w": 24,
+                  "h": 24,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Ícone de Espadas Afiadas"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "Espadas Afiadas",
+                      "style": "heading",
+                      "align": "left",
+                      "scale": 1,
+                      "w": "grow"
+                    },
+                    {
+                      "row": [
+                        {
+                          "column": [
+                            {
+                              "text": "I",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível I"
+                        }
+                      ],
+                      "w": "fit",
+                      "h": 15,
+                      "gap": 2,
+                      "pad": 1,
+                      "align": "start",
+                      "cross": "center",
+                      "surface": "well",
+                      "name": "Níveis"
+                    }
+                  ],
+                  "w": "grow",
+                  "h": "fit",
+                  "gap": 1,
+                  "pad": 0,
+                  "align": "start",
+                  "cross": "start"
+                },
+                {
+                  "row": [
+                    {
+                      "text": "2",
+                      "style": "body",
+                      "align": "center",
+                      "scale": 1,
+                      "icon": "ui:gem",
+                      "w": "fit"
+                    }
+                  ],
+                  "w": 40,
+                  "h": 22,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "sheet",
+                  "name": "Custo"
+                }
+              ],
+              "w": 192,
+              "h": 36,
+              "gap": 4,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "sheet",
+              "name": "Espadas Afiadas"
+            },
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "item:iron_chestplate",
+                      "size": 16
+                    }
+                  ],
+                  "w": 24,
+                  "h": 24,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Ícone de Armadura Reforç"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "Armadura Proteção",
+                      "style": "heading",
+                      "align": "left",
+                      "scale": 1,
+                      "w": "grow"
+                    },
+                    {
+                      "row": [
+                        {
+                          "column": [
+                            {
+                              "text": "I",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível I"
+                        },
+                        {
+                          "column": [
+                            {
+                              "text": "II",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível II"
+                        },
+                        {
+                          "column": [
+                            {
+                              "text": "III",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível III"
+                        },
+                        {
+                          "column": [
+                            {
+                              "text": "IV",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível IV"
+                        }
+                      ],
+                      "w": "fit",
+                      "h": 15,
+                      "gap": 2,
+                      "pad": 1,
+                      "align": "start",
+                      "cross": "center",
+                      "surface": "well",
+                      "name": "Níveis"
+                    }
+                  ],
+                  "w": "grow",
+                  "h": "fit",
+                  "gap": 1,
+                  "pad": 0,
+                  "align": "start",
+                  "cross": "start"
+                },
+                {
+                  "row": [
+                    {
+                      "text": "2",
+                      "style": "body",
+                      "align": "center",
+                      "scale": 1,
+                      "icon": "ui:gem",
+                      "w": "fit"
+                    }
+                  ],
+                  "w": 40,
+                  "h": 22,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "sheet",
+                  "name": "Custo"
+                }
+              ],
+              "w": 192,
+              "h": 36,
+              "gap": 4,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "sheet",
+              "name": "Armadura Reforçada"
+            }
+          ],
+          "w": 388,
+          "h": 36,
+          "gap": 4,
+          "pad": 0,
+          "align": "start",
+          "cross": "center"
+        },
+        {
+          "row": [
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "item:golden_pickaxe",
+                      "size": 16
+                    }
+                  ],
+                  "w": 24,
+                  "h": 24,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Ícone de Minerador Manía"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "Minerador Rápido",
+                      "style": "heading",
+                      "align": "left",
+                      "scale": 1,
+                      "w": "grow"
+                    },
+                    {
+                      "row": [
+                        {
+                          "column": [
+                            {
+                              "text": "I",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível I"
+                        },
+                        {
+                          "column": [
+                            {
+                              "text": "II",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível II"
+                        }
+                      ],
+                      "w": "fit",
+                      "h": 15,
+                      "gap": 2,
+                      "pad": 1,
+                      "align": "start",
+                      "cross": "center",
+                      "surface": "well",
+                      "name": "Níveis"
+                    }
+                  ],
+                  "w": "grow",
+                  "h": "fit",
+                  "gap": 1,
+                  "pad": 0,
+                  "align": "start",
+                  "cross": "start"
+                },
+                {
+                  "row": [
+                    {
+                      "text": "2",
+                      "style": "body",
+                      "align": "center",
+                      "scale": 1,
+                      "icon": "ui:gem",
+                      "w": "fit"
+                    }
+                  ],
+                  "w": 40,
+                  "h": 22,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "sheet",
+                  "name": "Custo"
+                }
+              ],
+              "w": 192,
+              "h": 36,
+              "gap": 4,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "sheet",
+              "name": "Minerador Maníaco"
+            },
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "img:d2k3snxgr",
+                      "size": 16
+                    }
+                  ],
+                  "w": 24,
+                  "h": 24,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Ícone de Forja"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "Forja",
+                      "style": "heading",
+                      "align": "left",
+                      "scale": 1,
+                      "w": "grow"
+                    },
+                    {
+                      "row": [
+                        {
+                          "column": [
+                            {
+                              "text": "I",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível I"
+                        },
+                        {
+                          "column": [
+                            {
+                              "text": "II",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível II"
+                        },
+                        {
+                          "column": [
+                            {
+                              "text": "III",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível III"
+                        },
+                        {
+                          "column": [
+                            {
+                              "text": "IV",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível IV"
+                        }
+                      ],
+                      "w": "fit",
+                      "h": 15,
+                      "gap": 2,
+                      "pad": 1,
+                      "align": "start",
+                      "cross": "center",
+                      "surface": "well",
+                      "name": "Níveis"
+                    }
+                  ],
+                  "w": "grow",
+                  "h": "fit",
+                  "gap": 1,
+                  "pad": 0,
+                  "align": "start",
+                  "cross": "start"
+                },
+                {
+                  "row": [
+                    {
+                      "text": "2",
+                      "style": "body",
+                      "align": "center",
+                      "scale": 1,
+                      "icon": "ui:gem",
+                      "w": "fit"
+                    }
+                  ],
+                  "w": 40,
+                  "h": 22,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "sheet",
+                  "name": "Custo"
+                }
+              ],
+              "w": 192,
+              "h": 36,
+              "gap": 4,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "sheet",
+              "name": "Forja"
+            }
+          ],
+          "w": 388,
+          "h": 36,
+          "gap": 4,
+          "pad": 0,
+          "align": "start",
+          "cross": "center"
+        },
+        {
+          "row": [
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "img:diw937nuv",
+                      "size": 16
+                    }
+                  ],
+                  "w": 24,
+                  "h": 24,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Ícone de Cura na Base"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "Cura na Base",
+                      "style": "heading",
+                      "align": "left",
+                      "scale": 1,
+                      "w": "grow"
+                    },
+                    {
+                      "row": [
+                        {
+                          "column": [
+                            {
+                              "text": "I",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível I"
+                        }
+                      ],
+                      "w": "fit",
+                      "h": 15,
+                      "gap": 2,
+                      "pad": 1,
+                      "align": "start",
+                      "cross": "center",
+                      "surface": "well",
+                      "name": "Níveis"
+                    }
+                  ],
+                  "w": "grow",
+                  "h": "fit",
+                  "gap": 1,
+                  "pad": 0,
+                  "align": "start",
+                  "cross": "start"
+                },
+                {
+                  "row": [
+                    {
+                      "text": "2",
+                      "style": "body",
+                      "align": "center",
+                      "scale": 1,
+                      "icon": "ui:gem",
+                      "w": "fit"
+                    }
+                  ],
+                  "w": 40,
+                  "h": 22,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "sheet",
+                  "name": "Custo"
+                }
+              ],
+              "w": 192,
+              "h": 36,
+              "gap": 4,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "sheet",
+              "name": "Cura na Base"
+            },
+            {
+              "row": [
+                {
+                  "column": [
+                    {
+                      "icon": "img:ddn707no2",
+                      "size": 16
+                    }
+                  ],
+                  "w": 24,
+                  "h": 24,
+                  "gap": 0,
+                  "pad": 1,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "dark",
+                  "name": "Ícone de Dragon Buff"
+                },
+                {
+                  "column": [
+                    {
+                      "text": "Dragon Buff",
+                      "style": "heading",
+                      "align": "left",
+                      "scale": 1,
+                      "w": "grow"
+                    },
+                    {
+                      "row": [
+                        {
+                          "column": [
+                            {
+                              "text": "I",
+                              "style": "body",
+                              "align": "center",
+                              "scale": 1,
+                              "w": "grow"
+                            }
+                          ],
+                          "w": 16,
+                          "h": 15,
+                          "gap": 0,
+                          "pad": 0,
+                          "align": "center",
+                          "cross": "center",
+                          "name": "Nível I"
+                        }
+                      ],
+                      "w": "fit",
+                      "h": 15,
+                      "gap": 2,
+                      "pad": 1,
+                      "align": "start",
+                      "cross": "center",
+                      "surface": "well",
+                      "name": "Níveis"
+                    }
+                  ],
+                  "w": "grow",
+                  "h": "fit",
+                  "gap": 1,
+                  "pad": 0,
+                  "align": "start",
+                  "cross": "start"
+                },
+                {
+                  "row": [
+                    {
+                      "text": "2",
+                      "style": "body",
+                      "align": "center",
+                      "scale": 1,
+                      "icon": "ui:gem",
+                      "w": "fit"
+                    }
+                  ],
+                  "w": 40,
+                  "h": 22,
+                  "gap": 0,
+                  "pad": 2,
+                  "align": "center",
+                  "cross": "center",
+                  "surface": "sheet",
+                  "name": "Custo"
+                }
+              ],
+              "w": 192,
+              "h": 36,
+              "gap": 4,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "sheet",
+              "name": "Dragon Buff"
+            }
+          ],
+          "w": 388,
+          "h": 36,
+          "gap": 4,
+          "pad": 0,
+          "align": "start",
+          "cross": "center"
+        }
+      ],
+      "w": 388,
+      "h": 114,
+      "gap": 3,
+      "pad": 0,
+      "align": "start",
+      "cross": "center",
+      "name": "Melhorias"
+    },
+    {
+      "column": [
+        {
+          "row": [
+            {
+              "text": "Armadilhas [0/3]",
+              "style": "heading",
+              "align": "left",
+              "scale": 1,
+              "w": "grow"
+            },
+            {
+              "row": [
+                {
+                  "text": "Próxima",
+                  "style": "muted",
+                  "align": "right",
+                  "scale": 1,
+                  "w": "fit"
+                },
+                {
+                  "text": "1 Diamante",
+                  "style": "muted",
+                  "align": "center",
+                  "scale": 1,
+                  "icon": "ui:gem",
+                  "w": "fit"
+                }
+              ],
+              "w": "fit",
+              "h": "fit",
+              "gap": 3,
+              "pad": 2,
+              "align": "center",
+              "cross": "center",
+              "surface": "well",
+              "name": "Próxima armadilha"
+            }
+          ],
+          "w": "grow",
+          "h": "fit",
+          "gap": 4,
+          "pad": 0,
+          "align": "start",
+          "cross": "center"
+        },
+        {
+          "row": [
+            {
+              "button": "Cegueira",
+              "color": "#c6c6c6",
+              "look": "light",
+              "w": "grow"
+            },
+            {
+              "button": "Contra-ataque",
+              "color": "#c6c6c6",
+              "look": "light",
+              "w": "grow"
+            },
+            {
+              "button": "Alarme",
+              "color": "#c6c6c6",
+              "look": "light",
+              "w": "grow"
+            },
+            {
+              "button": "Fadiga",
+              "color": "#c6c6c6",
+              "look": "light",
+              "w": "grow"
+            }
+          ],
+          "w": "grow",
+          "h": "fit",
+          "gap": 3,
+          "pad": 0,
+          "align": "start",
+          "cross": "center"
+        }
+      ],
+      "w": 388,
+      "h": 43,
+      "gap": 2,
+      "pad": 3,
+      "align": "start",
+      "cross": "center",
+      "surface": "sheet",
+      "name": "Armadilhas"
+    }
+  ],
+  "w": 388,
+  "h": 183,
+  "gap": 4,
+  "pad": 0,
+  "align": "center",
+  "cross": "center",
+  "name": "BedWars · Melhorias do t"
+}

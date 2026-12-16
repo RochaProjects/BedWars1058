@@ -20,6 +20,7 @@
 
 package com.andrei1058.bedwars.commands.bedwars.subcmds.regular;
 
+import com.andrei1058.bedwars.BedWars;
 import com.andrei1058.bedwars.api.arena.IArena;
 import com.andrei1058.bedwars.api.arena.team.ITeam;
 import com.andrei1058.bedwars.api.command.ParentCommand;
@@ -47,6 +48,7 @@ public class CmdUpgrades extends SubCommand {
         if (!a.isPlayer((Player) s)) return false;
         ITeam t = a.getTeam((Player) s);
         if (t.getTeamUpgrades().distance(((Player)s).getLocation()) < 4){
+            if (BedWars.plugin.tryOpenTeamUpgradesDialog((Player) s)) return true;
             UpgradesManager.getMenuForArena(a).open((Player) s);
             return true;
         }

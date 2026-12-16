@@ -36,7 +36,7 @@ import static com.andrei1058.bedwars.BedWars.mainCmd;
 public class Persian extends Language {
 
     public Persian() {
-        super(BedWars.plugin, "fa");
+        super(BedWars.plugin, "fa", BedWars.getBedWarsDataFolder());
 
         YamlConfiguration yml = getYml();
         yml.options().header("Translation by Alijk#2951");

@@ -4,5 +4,21 @@ version: ${project.version}
 author: andrei1058
 description: BedWars minigame by andrei1058
 main: com.andrei1058.bedwars.BedWars
-softdepend: [Vault,PlaceholderAPI,Citizens,Parties,SlimeWorldManager,VipFeatures,Enhanced-SlimeWorldManager,PartyAndFriends,Spigot-Party-API-PAF]
+softdepend: [AuraEssentials,DialogEngine,Vault,PlaceholderAPI,Citizens,Parties,SlimeWorldManager,VipFeatures,Enhanced-SlimeWorldManager,PartyAndFriends,Spigot-Party-API-PAF,floodgate,OldCombatMechanics]
+commands:
+  rmg:
+    description: Seletor de Minigames e gerenciamento FFA para operadores.
+    usage: /rmg [menu|bedwars|joinmode|modo|sair|join|savekit|setspawn|tp|reload|list]
+  entrar:
+    description: Entrar em filas de minigames (BedWars e duelo 1v1).
+    usage: /entrar <bed_solo|bed_duo|bed_trio|duelo_modo>
+  voto:
+    description: Abrir a votacao de estilo de combate da partida.
+    usage: /voto
+  aceitar:
+    description: Aceitar um convite de duelo 1v1 pendente.
+    usage: /aceitar
+  recusar:
+    description: Recusar um convite de duelo 1v1 pendente.
+    usage: /recusar
 #load: STARTUP

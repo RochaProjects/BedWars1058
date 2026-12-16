@@ -18,8 +18,9 @@ dependencies {
     compileOnly(files(
         "../bedwars-api/target/bedwars-api-26.3-SNAPSHOT.jar",
         "../versionsupport_common/target/versionsupport-common-26.3-SNAPSHOT.jar",
-        "../bedwars-plugin/target/bedwars-plugin-26.3-SNAPSHOT.jar"
+        "../bedwars-plugin/target/BedWarsAndMinigames.jar"
     ))
+    testCompileOnly(files("../bedwars-api/target/bedwars-api-26.3-SNAPSHOT.jar"))
 }
 
 // Minecraft 26.1+ is un-obfuscated; this artifact is built in Mojang mappings
@@ -30,4 +31,11 @@ paperweight.reobfArtifactConfiguration =
 tasks.withType<JavaCompile>().configureEach {
     options.release.set(25)
     options.encoding = "UTF-8"
+}
+
+tasks.register<org.gradle.api.tasks.bundling.Jar>("adapterProbeJar") {
+    dependsOn(tasks.named("testClasses"))
+    archiveFileName.set("Paper263AdapterProbe.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("adapter-probe"))
+    from(sourceSets.test.get().output)
 }
