@@ -1,0 +1,65 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>rocha.minigames</groupId>
+    <artifactId>rocha-minigames</artifactId>
+    <version>2.0.0</version>
+    <packaging>jar</packaging>
+    <name>BedWars &amp; Minigames (AuraEssentials Lite extension)</name>
+    <description>Extensao BedWars/Minigames para o AuraEssentials Lite
+        (branch rewrite-lite): lobby2 + MacePvP sobre os contratos de
+        sessao/presenca do Lite. A master continua o plugin standalone
+        de referencia.</description>
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <java.release>21</java.release>
+        <paper.api.version>1.21.10-R0.1-SNAPSHOT</paper.api.version>
+        <!-- Lite API jar (rocha.aura.api), compile-time only: the host
+             provides the classes at runtime. ./build.sh builds it from
+             the sibling AuraEssentials_Lite checkout when present, or
+             point -Daura.api.jar at any AuraEssentials lite jar. -->
+        <aura.api.jar>${basedir}/target/aura-api.jar</aura.api.jar>
+        <junit.version>5.11.4</junit.version>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>io.papermc.paper</groupId><artifactId>paper-api</artifactId>
+            <version>${paper.api.version}</version><scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>rocha.aura</groupId><artifactId>aura-api</artifactId>
+            <version>1.0.0</version><scope>system</scope>
+            <systemPath>${aura.api.jar}</systemPath>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version><scope>test</scope>
+        </dependency>
+    </dependencies>
+    <repositories>
+        <repository><id>papermc</id><url>https://repo.papermc.io/repository/maven-public/</url></repository>
+    </repositories>
+    <build>
+        <finalName>rocha-minigames-${project.version}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version><configuration><release>${java.release}</release></configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version>
+                <configuration>
+                    <archive><manifestEntries>
+                        <Implementation-Title>rocha-minigames</Implementation-Title>
+                        <Implementation-Version>${project.version}</Implementation-Version>
+                    </manifestEntries></archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
