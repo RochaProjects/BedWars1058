@@ -24,7 +24,7 @@ import java.util.List;
  * lines of real data, never raw ids).
  */
 public final class MinigamesMenu implements Listener {
-    enum Action { MACE, BEDWARS, LOBBY, LEAVE, STATS, CLOSE }
+    enum Action { MACE, BEDWARS, DUEL, LOBBY, LEAVE, STATS, CLOSE }
 
     private record Entry(Action action, Material icon, String titleKey,
                          String loreKey) {}
@@ -34,6 +34,8 @@ public final class MinigamesMenu implements Listener {
                     "menu.mace-lore"),
             new Entry(Action.BEDWARS, Material.RED_BED, "menu.bedwars",
                     "menu.bedwars-lore"),
+            new Entry(Action.DUEL, Material.IRON_SWORD, "menu.duel",
+                    "menu.duel-lore"),
             new Entry(Action.LOBBY, Material.COMPASS, "menu.lobby",
                     "menu.lobby-lore"),
             new Entry(Action.STATS, Material.PLAYER_HEAD, "menu.stats",
@@ -41,7 +43,7 @@ public final class MinigamesMenu implements Listener {
             new Entry(Action.LEAVE, Material.OAK_DOOR, "menu.leave",
                     "menu.leave-lore"));
 
-    private static final int[] SLOTS = {11, 13, 15, 22, 24};
+    private static final int[] SLOTS = {10, 12, 14, 16, 21, 23};
 
     private final ExtensionContext context;
     private final MinigamesLang lang;
@@ -72,7 +74,11 @@ public final class MinigamesMenu implements Listener {
                 "level", Integer.toString(stats.level()),
                 "kills", Integer.toString(stats.kills()),
                 "deaths", Integer.toString(stats.deaths()),
-                "players", Integer.toString(service.macePlayerCount())};
+                "players", Integer.toString(service.macePlayerCount()),
+                "bedwarsplayers", Integer.toString(
+                        service.bedwarsPlayerCount()),
+                "duelplayers", Integer.toString(
+                        service.duelPlayerCount())};
     }
 
     private boolean openForm(Player player) {
@@ -130,8 +136,8 @@ public final class MinigamesMenu implements Listener {
     private void act(Player player, Action action) {
         switch (action) {
             case MACE -> service.enterMace(player);
-            case BEDWARS -> service.comingSoon(player,
-                    service.modes().byId("bedwars"));
+            case BEDWARS -> service.enterBedwars(player, null);
+            case DUEL -> service.enterDuel(player);
             case LOBBY -> service.enterLobby(player);
             case LEAVE -> service.leaveToSurvival(player);
             case STATS -> service.sendStats(player);

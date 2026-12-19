@@ -28,6 +28,18 @@ public final class BedrockForms {
     public boolean openSimpleForm(Player player, String title,
                                   String content, List<String> buttons,
                                   Consumer<Integer> onPick) {
+        return openSimpleForm(player, title, content, buttons, onPick,
+                null);
+    }
+
+    /**
+     * SimpleForm with a close callback: closing the form without
+     * picking runs {@code onClose} (duel invite: close = decline).
+     */
+    public boolean openSimpleForm(Player player, String title,
+                                  String content, List<String> buttons,
+                                  Consumer<Integer> onPick,
+                                  Runnable onClose) {
         try {
             Class<?> apiClass = Class.forName(
                     "org.geysermc.floodgate.api.FloodgateApi");
@@ -49,6 +61,69 @@ public final class BedrockForms {
             });
             method(builder, "validResultHandler", Consumer.class)
                     .invoke(builder, handler);
+            if (onClose != null) {
+                Object closed = consumerProxy(response ->
+                        onClose.run());
+                try {
+                    method(builder, "closedResultHandler",
+                            Consumer.class).invoke(builder, closed);
+                } catch (NoSuchMethodException ignored) {
+                    // Older Cumulus: expiry still resolves the invite.
+                }
+            }
+            Object form = method(builder, "build").invoke(builder);
+            Object sent = apiClass.getMethod("sendForm", UUID.class,
+                            Class.forName(
+                                    "org.geysermc.cumulus.form.Form"))
+                    .invoke(api, player.getUniqueId(), form);
+            return !Boolean.FALSE.equals(sent);
+        } catch (Throwable failure) {
+            logOnce(failure);
+            return false;
+        }
+    }
+
+    /**
+     * ModalForm (two buttons) for accept/decline prompts; closing it
+     * runs {@code onClose}. Returns false without Floodgate so the
+     * caller falls back to the Java chest screen.
+     */
+    public boolean openModalForm(Player player, String title,
+                                 String content, String button1,
+                                 String button2,
+                                 Consumer<Boolean> onPick,
+                                 Runnable onClose) {
+        try {
+            Class<?> apiClass = Class.forName(
+                    "org.geysermc.floodgate.api.FloodgateApi");
+            Object api = apiClass.getMethod("getInstance").invoke(null);
+            if (api == null) return false;
+            Class<?> formClass = Class.forName(
+                    "org.geysermc.cumulus.form.ModalForm");
+            Object builder = formClass.getMethod("builder").invoke(null);
+            method(builder, "title", String.class).invoke(builder, title);
+            method(builder, "content", String.class)
+                    .invoke(builder, content == null ? "" : content);
+            method(builder, "button1", String.class)
+                    .invoke(builder, button1);
+            method(builder, "button2", String.class)
+                    .invoke(builder, button2);
+            Object handler = consumerProxy(response -> {
+                boolean first = (Boolean) method(response,
+                        "clickedFirst").invoke(response);
+                onPick.accept(first);
+            });
+            method(builder, "validResultHandler", Consumer.class)
+                    .invoke(builder, handler);
+            if (onClose != null) {
+                Object closed = consumerProxy(response ->
+                        onClose.run());
+                try {
+                    method(builder, "closedResultHandler",
+                            Consumer.class).invoke(builder, closed);
+                } catch (NoSuchMethodException ignored) {
+                }
+            }
             Object form = method(builder, "build").invoke(builder);
             Object sent = apiClass.getMethod("sendForm", UUID.class,
                             Class.forName(

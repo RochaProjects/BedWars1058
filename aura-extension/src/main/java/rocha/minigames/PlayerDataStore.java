@@ -26,7 +26,12 @@ import java.util.UUID;
  */
 public final class PlayerDataStore {
     public record Stats(int level, int levelXp, int kills, int deaths,
-                        int games, int wins) {
+                        int games, int wins, int beds, int finalKills,
+                        int duelWins, int duelLosses) {
+        Stats(int level, int levelXp, int kills, int deaths,
+              int games, int wins) {
+            this(level, levelXp, kills, deaths, games, wins, 0, 0, 0, 0);
+        }
         public int nextLevelCost() {
             return PlayerDataStore.nextLevelCost(level);
         }
@@ -82,7 +87,11 @@ public final class PlayerDataStore {
                 Math.max(0, data.getInt(base + ".kills", 0)),
                 Math.max(0, data.getInt(base + ".deaths", 0)),
                 Math.max(0, data.getInt(base + ".games", 0)),
-                Math.max(0, data.getInt(base + ".wins", 0)));
+                Math.max(0, data.getInt(base + ".wins", 0)),
+                Math.max(0, data.getInt(base + ".beds", 0)),
+                Math.max(0, data.getInt(base + ".final-kills", 0)),
+                Math.max(0, data.getInt(base + ".duel-wins", 0)),
+                Math.max(0, data.getInt(base + ".duel-losses", 0)));
     }
 
     private void write(UUID playerId, Stats stats) {
@@ -93,6 +102,10 @@ public final class PlayerDataStore {
         data.set(base + ".deaths", stats.deaths());
         data.set(base + ".games", stats.games());
         data.set(base + ".wins", stats.wins());
+        data.set(base + ".beds", stats.beds());
+        data.set(base + ".final-kills", stats.finalKills());
+        data.set(base + ".duel-wins", stats.duelWins());
+        data.set(base + ".duel-losses", stats.duelLosses());
         save();
     }
 
@@ -102,7 +115,9 @@ public final class PlayerDataStore {
         int[] level = applyLevelXp(current.level(), current.levelXp(),
                 levelXpGain);
         Stats next = new Stats(level[0], level[1], current.kills() + 1,
-                current.deaths(), current.games(), current.wins());
+                current.deaths(), current.games(), current.wins(),
+                current.beds(), current.finalKills(),
+                current.duelWins(), current.duelLosses());
         write(killerId, next);
         return next;
     }
@@ -112,7 +127,8 @@ public final class PlayerDataStore {
         Stats current = stats(victimId);
         Stats next = new Stats(current.level(), current.levelXp(),
                 current.kills(), current.deaths() + 1, current.games(),
-                current.wins());
+                current.wins(), current.beds(), current.finalKills(),
+                current.duelWins(), current.duelLosses());
         write(victimId, next);
         return next;
     }
@@ -121,17 +137,80 @@ public final class PlayerDataStore {
         Stats current = stats(playerId);
         write(playerId, new Stats(current.level(), current.levelXp(),
                 current.kills(), current.deaths(), current.games() + 1,
-                current.wins()));
+                current.wins(), current.beds(), current.finalKills(),
+                current.duelWins(), current.duelLosses()));
+    }
+
+    // ---- BedWars classic / duel stats (separate, own folder) ----
+
+    private Stats withLevelXp(Stats current, int gain) {
+        int[] level = applyLevelXp(current.level(), current.levelXp(),
+                gain);
+        return new Stats(level[0], level[1], current.kills(),
+                current.deaths(), current.games(), current.wins(),
+                current.beds(), current.finalKills(),
+                current.duelWins(), current.duelLosses());
+    }
+
+    public void recordBedwarsWin(UUID playerId, int levelXpGain) {
+        Stats current = withLevelXp(stats(playerId), levelXpGain);
+        write(playerId, new Stats(current.level(), current.levelXp(),
+                current.kills(), current.deaths(), current.games(),
+                current.wins() + 1, current.beds(),
+                current.finalKills(), current.duelWins(),
+                current.duelLosses()));
+    }
+
+    public void recordBedBroken(UUID playerId) {
+        Stats current = stats(playerId);
+        write(playerId, new Stats(current.level(), current.levelXp(),
+                current.kills(), current.deaths(), current.games(),
+                current.wins(), current.beds() + 1,
+                current.finalKills(), current.duelWins(),
+                current.duelLosses()));
+    }
+
+    /** Final kill also counts as a kill + level XP. */
+    public void recordFinalKill(UUID playerId, int levelXpGain) {
+        Stats current = withLevelXp(stats(playerId), levelXpGain);
+        write(playerId, new Stats(current.level(), current.levelXp(),
+                current.kills() + 1, current.deaths(), current.games(),
+                current.wins(), current.beds(),
+                current.finalKills() + 1, current.duelWins(),
+                current.duelLosses()));
+    }
+
+    public void recordDuelResult(UUID playerId, boolean won,
+                                 int levelXpGain) {
+        Stats current = won ? withLevelXp(stats(playerId), levelXpGain)
+                : stats(playerId);
+        write(playerId, new Stats(current.level(), current.levelXp(),
+                current.kills(), current.deaths(), current.games(),
+                current.wins(), current.beds(), current.finalKills(),
+                current.duelWins() + (won ? 1 : 0),
+                current.duelLosses() + (won ? 0 : 1)));
     }
 
     // ---- rejoin window (match state, never survival profile) ----
 
     public void markDisconnectedInMatch(UUID playerId, String modeId,
                                         long expiresAtMillis) {
+        markDisconnectedInMatch(playerId, modeId, null, expiresAtMillis);
+    }
+
+    /** Detail identifies the match/arena to rejoin, when there is one. */
+    public void markDisconnectedInMatch(UUID playerId, String modeId,
+                                        String detail,
+                                        long expiresAtMillis) {
         String base = base(playerId) + ".rejoin";
         data.set(base + ".mode", modeId);
+        data.set(base + ".detail", detail);
         data.set(base + ".expires-at", expiresAtMillis);
         save();
+    }
+
+    public String rejoinDetail(UUID playerId) {
+        return data.getString(base(playerId) + ".rejoin.detail");
     }
 
     /** Mode to rejoin, or null when absent/expired (expired is cleared). */
@@ -221,7 +300,9 @@ public final class PlayerDataStore {
                         : Math.max(0, rs.getInt(3));
                 writeQuiet(id, new Stats(level, xp, current.kills(),
                         current.deaths(), current.games(),
-                        current.wins()));
+                        current.wins(), current.beds(),
+                        current.finalKills(), current.duelWins(),
+                        current.duelLosses()));
                 count++;
             }
         } catch (Exception missingTable) {
@@ -244,7 +325,9 @@ public final class PlayerDataStore {
                         Math.max(current.kills(), rs.getInt(3)),
                         Math.max(current.deaths(), rs.getInt(4)),
                         Math.max(current.games(), rs.getInt(5)),
-                        Math.max(current.wins(), rs.getInt(2))));
+                        Math.max(current.wins(), rs.getInt(2)),
+                        current.beds(), current.finalKills(),
+                        current.duelWins(), current.duelLosses()));
                 count++;
             }
         } catch (Exception missingTable) {
@@ -261,6 +344,10 @@ public final class PlayerDataStore {
         data.set(base + ".deaths", stats.deaths());
         data.set(base + ".games", stats.games());
         data.set(base + ".wins", stats.wins());
+        data.set(base + ".beds", stats.beds());
+        data.set(base + ".final-kills", stats.finalKills());
+        data.set(base + ".duel-wins", stats.duelWins());
+        data.set(base + ".duel-losses", stats.duelLosses());
     }
 
     static UUID parseUuid(String raw) {

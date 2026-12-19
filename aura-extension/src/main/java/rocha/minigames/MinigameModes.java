@@ -15,11 +15,9 @@ import java.util.Map;
  * sessions()/presence(), so a new mode (BedWars classic, duel, other
  * FFA) is a new handler here, never a parallel profile/tab path.
  *
- * <p>This milestone ships lobby2 + MacePvP playable. BedWars classic
- * and duel are registered as known-but-not-yet modes so menus and
- * commands answer honestly ("next milestone") instead of pretending,
- * and their handlers land here in the next milestone reusing the
- * current engine inside the extension.
+ * <p>Marco 3 ships lobby2 + MacePvP + BedWars classic + duel
+ * playable, reusing the master engine's arena/shop shape inside
+ * the shell; other FFA modes plug in here the same way.
  */
 public final class MinigameModes {
     public interface ModeHandler {
@@ -56,13 +54,4 @@ public final class MinigameModes {
                 .replace("-", "").replace("_", "").replace(" ", "");
     }
 
-    /** A registered mode whose engine arrives in a later milestone. */
-    public record PendingMode(String id, String labelPt, String labelEn,
-                              Material icon, MinigameService service)
-            implements ModeHandler {
-        @Override public boolean playable() { return false; }
-        @Override public void enter(Player player) {
-            service.comingSoon(player, this);
-        }
-    }
 }

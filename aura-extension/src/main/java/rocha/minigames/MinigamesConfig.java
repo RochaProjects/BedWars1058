@@ -48,6 +48,30 @@ public final class MinigamesConfig {
     private boolean announceJoin = true;
     private boolean visualLevelBar = true;
     private File legacyKitFile;
+    // Marco 3: BedWars classic + duel.
+    private String bedwarsWorld = "bedwars";
+    private String duelWorld = "duel";
+    private int bedwarsCountdownSeconds = 10;
+    private int bedwarsRespawnSeconds = 5;
+    private int bedwarsMatchLimitMinutes = 30;
+    private int bedwarsBedBreakMinutes = 20;
+    private long bedwarsWinRewardCents = 1000;
+    private long bedwarsBedRewardCents = 250;
+    private long bedwarsFinalKillRewardCents = 250;
+    private int bedwarsWinLevelXp = 50;
+    private int ironSeconds = 2;
+    private int goldSeconds = 8;
+    private int diamondSeconds = 30;
+    private int emeraldSeconds = 60;
+    private int duelInviteExpireSeconds = 30;
+    private int duelCountdownSeconds = 3;
+    private int duelTimeLimitSeconds = 300;
+    private long duelWinRewardCents = 500;
+    private int duelWinLevelXp = 25;
+    private List<ArenaDef> arenas = List.of();
+    private List<String> arenaWorlds = List.of();
+    private List<String> legacyDuelArenaIds = List.of();
+    private final List<String> migrationNotes = new ArrayList<>();
 
     public MinigamesConfig(ExtensionContext context) {
         this.context = context;
@@ -59,6 +83,7 @@ public final class MinigamesConfig {
         FileConfiguration config = context.config();
         boolean changed = addMissingDefaults(config);
         migrateLegacy(config);
+        migrateMarco3(config);
         if (changed || config.getBoolean("migration.legacy-checked",
                 false) == false) {
             config.set("migration.legacy-checked", true);
@@ -95,6 +120,47 @@ public final class MinigamesConfig {
                 config.getInt("rejoin.window-seconds", 120));
         announceJoin = config.getBoolean("macepvp.announce-join", true);
         visualLevelBar = config.getBoolean("level.visual-bar", true);
+        bedwarsWorld = text(config.getString("bedwars.world"),
+                "bedwars");
+        duelWorld = text(config.getString("duel.world"), "duel");
+        bedwarsCountdownSeconds = clamp(
+                config.getInt("bedwars.countdown-seconds", 10), 3, 120);
+        bedwarsRespawnSeconds = clamp(
+                config.getInt("bedwars.respawn-seconds", 5), 0, 30);
+        bedwarsMatchLimitMinutes = clamp(
+                config.getInt("bedwars.match-limit-minutes", 30), 5, 120);
+        bedwarsBedBreakMinutes = clamp(
+                config.getInt("bedwars.bed-break-minutes", 20), 0, 120);
+        bedwarsWinRewardCents = Math.max(0,
+                config.getLong("bedwars.win-reward-cents", 1000));
+        bedwarsBedRewardCents = Math.max(0,
+                config.getLong("bedwars.bed-reward-cents", 250));
+        bedwarsFinalKillRewardCents = Math.max(0, config.getLong(
+                "bedwars.final-kill-reward-cents", 250));
+        bedwarsWinLevelXp = Math.max(0,
+                config.getInt("bedwars.win-level-xp", 50));
+        ironSeconds = clamp(config.getInt(
+                "bedwars.generators.iron-seconds", 2), 1, 60);
+        goldSeconds = clamp(config.getInt(
+                "bedwars.generators.gold-seconds", 8), 1, 120);
+        diamondSeconds = clamp(config.getInt(
+                "bedwars.generators.diamond-seconds", 30), 5, 300);
+        emeraldSeconds = clamp(config.getInt(
+                "bedwars.generators.emerald-seconds", 60), 5, 600);
+        duelInviteExpireSeconds = clamp(
+                config.getInt("duel.invite-expire-seconds", 30), 5, 300);
+        duelCountdownSeconds = clamp(
+                config.getInt("duel.countdown-seconds", 3), 0, 30);
+        duelTimeLimitSeconds = clamp(
+                config.getInt("duel.time-limit-seconds", 300), 30, 3600);
+        duelWinRewardCents = Math.max(0,
+                config.getLong("duel.win-reward-cents", 500));
+        duelWinLevelXp = Math.max(0,
+                config.getInt("duel.win-level-xp", 25));
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     static int compareNumeric(String a, String b) {
@@ -153,6 +219,30 @@ public final class MinigamesConfig {
         changed |= missing(config, "rewards.kill-level-xp", 10);
         changed |= missing(config, "rejoin.window-seconds", 120);
         changed |= missing(config, "level.visual-bar", true);
+        changed |= missing(config, "bedwars.world", "bedwars");
+        changed |= missing(config, "bedwars.countdown-seconds", 10);
+        changed |= missing(config, "bedwars.respawn-seconds", 5);
+        changed |= missing(config, "bedwars.match-limit-minutes", 30);
+        changed |= missing(config, "bedwars.bed-break-minutes", 20);
+        changed |= missing(config, "bedwars.win-reward-cents", 1000);
+        changed |= missing(config, "bedwars.bed-reward-cents", 250);
+        changed |= missing(config,
+                "bedwars.final-kill-reward-cents", 250);
+        changed |= missing(config, "bedwars.win-level-xp", 50);
+        changed |= missing(config,
+                "bedwars.generators.iron-seconds", 2);
+        changed |= missing(config,
+                "bedwars.generators.gold-seconds", 8);
+        changed |= missing(config,
+                "bedwars.generators.diamond-seconds", 30);
+        changed |= missing(config,
+                "bedwars.generators.emerald-seconds", 60);
+        changed |= missing(config, "duel.world", "duel");
+        changed |= missing(config, "duel.invite-expire-seconds", 30);
+        changed |= missing(config, "duel.countdown-seconds", 3);
+        changed |= missing(config, "duel.time-limit-seconds", 300);
+        changed |= missing(config, "duel.win-reward-cents", 500);
+        changed |= missing(config, "duel.win-level-xp", 25);
         return changed;
     }
 
@@ -373,13 +463,212 @@ public final class MinigamesConfig {
                 : legacyKitFile;
     }
 
-    /** Profile worlds claimed with the host (lobby + arena). */
+    /**
+     * Profile worlds claimed with the host: lobby, MacePvP, the
+     * generated BedWars/duel worlds and every detected legacy arena
+     * world, so the host session/gate covers the whole minigame.
+     */
     public List<String> profileWorlds() {
         List<String> worlds = new ArrayList<>();
-        worlds.add(lobbyWorld);
-        if (!arenaWorld.equalsIgnoreCase(lobbyWorld))
-            worlds.add(arenaWorld);
+        for (String world : List.of(lobbyWorld, arenaWorld,
+                bedwarsWorld, duelWorld))
+            if (worlds.stream().noneMatch(world::equalsIgnoreCase))
+                worlds.add(world);
+        for (String world : arenaWorlds)
+            if (worlds.stream().noneMatch(world::equalsIgnoreCase))
+                worlds.add(world);
         return worlds;
+    }
+
+    public String bedwarsWorld() { return bedwarsWorld; }
+    public String duelWorld() { return duelWorld; }
+    public int bedwarsCountdownSeconds() {
+        return bedwarsCountdownSeconds;
+    }
+    public int bedwarsRespawnSeconds() { return bedwarsRespawnSeconds; }
+    public int bedwarsMatchLimitMinutes() {
+        return bedwarsMatchLimitMinutes;
+    }
+    public int bedwarsBedBreakMinutes() {
+        return bedwarsBedBreakMinutes;
+    }
+    public long bedwarsWinRewardCents() { return bedwarsWinRewardCents; }
+    public long bedwarsBedRewardCents() { return bedwarsBedRewardCents; }
+    public long bedwarsFinalKillRewardCents() {
+        return bedwarsFinalKillRewardCents;
+    }
+    public int bedwarsWinLevelXp() { return bedwarsWinLevelXp; }
+    public int ironSeconds() { return ironSeconds; }
+    public int goldSeconds() { return goldSeconds; }
+    public int diamondSeconds() { return diamondSeconds; }
+    public int emeraldSeconds() { return emeraldSeconds; }
+    public int duelInviteExpireSeconds() {
+        return duelInviteExpireSeconds;
+    }
+    public int duelCountdownSeconds() { return duelCountdownSeconds; }
+    public int duelTimeLimitSeconds() { return duelTimeLimitSeconds; }
+    public long duelWinRewardCents() { return duelWinRewardCents; }
+    public int duelWinLevelXp() { return duelWinLevelXp; }
+    /** Playable arenas: detected legacy/owner first, default last. */
+    public List<ArenaDef> arenas() { return arenas; }
+    public List<String> legacyDuelArenaIds() {
+        return legacyDuelArenaIds;
+    }
+    public List<String> migrationNotes() {
+        return List.copyOf(migrationNotes);
+    }
+
+    /** Server root (parent of plugins/), where world folders live. */
+    File serverRoot() {
+        File plugins = pluginsFolder();
+        return plugins == null ? null : plugins.getParentFile();
+    }
+
+    boolean worldFolderExists(String worldName) {
+        File root = serverRoot();
+        return root != null && new File(new File(root, worldName),
+                "level.dat").isFile();
+    }
+
+    /**
+     * Marco 3 migration, once: back up every legacy file we adopt
+     * from (originals untouched), detect BedWars arenas in the
+     * master format (config + existing world), note honestly what
+     * did not migrate, and always keep the generated default arena
+     * as a playable fallback. Later boots only re-detect arenas.
+     */
+    private void migrateMarco3(FileConfiguration config) {
+        migrationNotes.clear();
+        boolean firstTime = !config.getBoolean(
+                "migration.marco3-checked", false);
+        List<File> legacyFiles = new ArrayList<>();
+        List<ArenaDef> detected = new ArrayList<>();
+        List<String> worlds = new ArrayList<>();
+        for (File folder : legacyBedWarsFolders()) {
+            File arenasFolder = new File(folder, "Arenas");
+            File[] files = arenasFolder.isDirectory()
+                    ? arenasFolder.listFiles((dir, name) ->
+                            name.toLowerCase(Locale.ROOT)
+                                    .endsWith(".yml"))
+                    : null;
+            if (files == null) continue;
+            java.util.Arrays.sort(files);
+            for (File file : files) {
+                legacyFiles.add(file);
+                String id = file.getName().substring(0,
+                        file.getName().length() - 4);
+                ArenaDef def = ArenaDef.parse(id, id,
+                        YamlConfiguration.loadConfiguration(file));
+                if (!def.playable()) {
+                    migrationNotes.add("Arena " + id
+                            + " incompleta (" + String.join(", ",
+                                    def.issues())
+                            + "); nao usada, arquivo intacto.");
+                    continue;
+                }
+                if (!worldFolderExists(id)) {
+                    migrationNotes.add("Arena " + id
+                            + " tem config mas o mundo nao existe;"
+                            + " nao usada (sem fingir partida),"
+                            + " config intacta.");
+                    continue;
+                }
+                detected.add(def);
+                worlds.add(id);
+                migrationNotes.add("Arena " + id + " (" + def.group()
+                        + ", " + def.teams().size()
+                        + " times) detectada e reaproveitada.");
+            }
+            File shop = new File(folder, "shop.yml");
+            if (shop.isFile()) {
+                legacyFiles.add(shop);
+                migrationNotes.add("shop.yml antigo preservado no"
+                        + " backup; precos customizados dele nao foram"
+                        + " importados (loja usa o catalogo padrao"
+                        + " documentado da extensao).");
+            }
+            File main = new File(folder, "config.yml");
+            if (main.isFile()) legacyFiles.add(main);
+            break;
+        }
+        // Owner arenas dropped in extensions/data/<id>/arenas/*.yml
+        // (same master format; world = file name or `world:` key).
+        File ownArenas = new File(context.dataFolder(), "arenas");
+        File[] ownFiles = ownArenas.isDirectory()
+                ? ownArenas.listFiles((dir, name) ->
+                        name.toLowerCase(Locale.ROOT).endsWith(".yml"))
+                : null;
+        if (ownFiles != null) {
+            java.util.Arrays.sort(ownFiles);
+            for (File file : ownFiles) {
+                String id = file.getName().substring(0,
+                        file.getName().length() - 4);
+                YamlConfiguration yaml =
+                        YamlConfiguration.loadConfiguration(file);
+                String world = text(yaml.getString("world"), id);
+                ArenaDef def = ArenaDef.parse(id, world, yaml);
+                if (def.playable() && worldFolderExists(world)) {
+                    detected.add(def);
+                    worlds.add(world);
+                } else {
+                    migrationNotes.add("Arena propria " + id
+                            + " incompleta ou sem mundo; nao usada.");
+                }
+            }
+        }
+        for (File folder : legacyRochaFolders()) {
+            File file = new File(folder, "config.yml");
+            if (!file.isFile()) continue;
+            legacyFiles.add(file);
+            YamlConfiguration legacy =
+                    YamlConfiguration.loadConfiguration(file);
+            legacyDuelArenaIds = legacy.getStringList("duel.arenas");
+            if (!legacyDuelArenaIds.isEmpty())
+                migrationNotes.add("Arenas de duelo antigas "
+                        + legacyDuelArenaIds
+                        + " reaproveitadas no mundo " + arenaWorld + ".");
+            File kits = new File(folder, "kits.yml");
+            if (kits.isFile()) legacyFiles.add(kits);
+            break;
+        }
+        String defaultWorld = text(config.getString("bedwars.world"),
+                "bedwars");
+        detected.add(ArenaDef.defaultArena(defaultWorld));
+        arenas = List.copyOf(detected);
+        arenaWorlds = List.copyOf(worlds);
+        if (!firstTime) return;
+        try {
+            // Own config as it was before Marco 3 keys were added.
+            File ownConfig = new File(context.dataFolder(),
+                    "config.yml");
+            List<File> toBackup = new ArrayList<>(legacyFiles);
+            if (ownConfig.isFile()) toBackup.add(ownConfig);
+            var result = MigrationBackup.backupOnce(
+                    context.dataFolder(), "legacy-before-marco3",
+                    toBackup);
+            List<String> report = new ArrayList<>();
+            report.add("Migracao Marco 3 (BedWars classico + duelo)");
+            report.add("Backup em: " + result.folder().getPath()
+                    + " (" + result.copied().size()
+                    + " arquivos copiados; originais intactos)");
+            report.addAll(migrationNotes);
+            report.add("Stats/nivel: importados do SQLite antigo"
+                    + " quando o driver e alcancavel (Marco 2);"
+                    + " arquivo original nunca e alterado.");
+            report.add("Mundos: nenhum mundo foi apagado ou"
+                    + " convertido; arena faltante usa a arena"
+                    + " padrao gerada no mundo " + defaultWorld + ".");
+            MigrationBackup.writeReport(context.dataFolder(), report);
+            for (String note : migrationNotes)
+                context.logger().info("[migracao] " + note);
+        } catch (Exception ex) {
+            context.logger().warning("Backup da migracao Marco 3"
+                    + " falhou (originais intactos): "
+                    + ex.getMessage());
+            return; // retry next boot; do not mark as checked
+        }
+        config.set("migration.marco3-checked", true);
+        context.saveConfig();
     }
 
     static String normalizeId(String raw) {
@@ -431,5 +720,44 @@ public final class MinigamesConfig {
               # Barra de nivel do minigame so visual (nao toca no XP real)
               # Visual-only minigame level bar (never touches real XP)
               visual-bar: true
+
+            bedwars:
+              # Mundo da arena padrao gerada (arenas antigas detectadas
+              # em Arenas/*.yml + mundo existente sao reaproveitadas)
+              # Generated default arena world (detected legacy arenas
+              # in Arenas/*.yml with an existing world are reused)
+              world: bedwars
+              # Contagem na fila / Queue countdown (seconds)
+              countdown-seconds: 10
+              # Espera para renascer com cama / Respawn wait with bed
+              respawn-seconds: 5
+              # Limite da partida / Match limit (minutes)
+              match-limit-minutes: 30
+              # Camas quebram sozinhas depois de (0 = nunca)
+              # Beds break on their own after (0 = never, minutes)
+              bed-break-minutes: 20
+              # Recompensas em moeda do servidor, centavos (nunca credito)
+              # Server-money rewards, cents (never credits)
+              win-reward-cents: 1000
+              bed-reward-cents: 250
+              final-kill-reward-cents: 250
+              win-level-xp: 50
+              generators:
+                # Intervalo base de cada gerador / Base interval
+                iron-seconds: 2
+                gold-seconds: 8
+                diamond-seconds: 30
+                emerald-seconds: 60
+
+            duel:
+              # Mundo da arena de duelo padrao gerada
+              # Generated default duel arena world
+              world: duel
+              # Convite expira em / Invite expires in (seconds)
+              invite-expire-seconds: 30
+              countdown-seconds: 3
+              time-limit-seconds: 300
+              win-reward-cents: 500
+              win-level-xp: 25
             """;
 }

@@ -18,10 +18,10 @@ import java.util.List;
  * no reflection toward the old Aura: everything goes through the
  * Lite API (sessions()/presence()/systems()).
  *
- * <p>Milestone 2 scope: lobby2 + MacePvP playable on the host
- * contracts; BedWars classic/duel plug into the same mode registry
- * next milestone. The master branch keeps the standalone engine as
- * reference and is untouched by this branch.
+ * <p>Milestone 3 scope: lobby2 + MacePvP + BedWars classic + duel
+ * playable on the host contracts, reusing the master arena/shop
+ * shape inside the shell. The master branch keeps the standalone
+ * engine as reference and is untouched by this branch.
  */
 public final class RochaMinigamesExtension implements AuraExtension {
     private MinigameService service;
@@ -38,36 +38,33 @@ public final class RochaMinigamesExtension implements AuraExtension {
         config.load();
         PlayerDataStore data = new PlayerDataStore(context, config);
         data.load();
-        service = new MinigameService(context, lang, config, data);
-        menu = new MinigamesMenu(context, lang, service,
-                new BedrockForms(context.logger()));
+        BedrockForms forms = new BedrockForms(context.logger());
+        service = new MinigameService(context, lang, config, data,
+                forms);
+        menu = new MinigamesMenu(context, lang, service, forms);
         service.menu(menu);
         // World profile: host journals/restores the survival swap and
         // gates commands inside; entry world is the lobby.
         context.systems().registerWorldProfile(context.extensionId(),
                 MinigameService.PROFILE_ID, "BedWars & Minigames",
                 config.lobbyWorld(), config.profileWorlds(),
-                List.of("minigames", "mg", "rmg", "bw", "bedwars",
-                        "entrar", "join", "reconectar", "rejoin",
-                        "menu", "gui", "ajuda", "help", "global", "g",
-                        "local", "l", "sair", "leave", "voto", "vote",
-                        "aceitar", "recusar", "accept", "decline"));
+                allowedCommands());
         service.ensureWorlds();
         var pluginManager = Bukkit.getPluginManager();
         pluginManager.registerEvents(service, context.plugin());
         pluginManager.registerEvents(menu, context.plugin());
+        pluginManager.registerEvents(service.bedwars(),
+                context.plugin());
+        pluginManager.registerEvents(service.bedwars().shop(),
+                context.plugin());
+        pluginManager.registerEvents(service.duel(), context.plugin());
         Runnable reload = () -> {
             config.reload();
             context.systems().registerWorldProfile(
                     context.extensionId(), MinigameService.PROFILE_ID,
                     "BedWars & Minigames", config.lobbyWorld(),
                     config.profileWorlds(),
-                    List.of("minigames", "mg", "rmg", "bw", "bedwars",
-                            "entrar", "join", "reconectar", "rejoin",
-                            "menu", "gui", "ajuda", "help", "global",
-                            "g", "local", "l", "sair", "leave", "voto",
-                            "vote", "aceitar", "recusar", "accept",
-                            "decline"));
+                    allowedCommands());
             service.ensureWorlds();
         };
         context.registerCommand(new MinigamesCommand(lang, service,
@@ -91,7 +88,18 @@ public final class RochaMinigamesExtension implements AuraExtension {
         context.logger().info("BedWars & Minigames (extensao Lite) "
                 + "carregado: lobby " + config.lobbyWorld()
                 + ", MacePvP em " + config.arenaWorld()
-                + ". BedWars classico/duelo no proximo marco.");
+                + ", BedWars classico (" + config.arenas().size()
+                + " arena(s)) e duelo jogaveis.");
+    }
+
+    private static List<String> allowedCommands() {
+        return List.of("minigames", "mg", "rmg", "bw", "bedwars",
+                "entrar", "join", "reconectar", "rejoin",
+                "menu", "gui", "ajuda", "help", "global", "g",
+                "local", "l", "sair", "leave", "voto", "vote",
+                "aceitar", "recusar", "accept", "decline",
+                "duelo", "duel", "loja", "shop", "melhorias",
+                "upgrades", "time", "team");
     }
 
     @Override
@@ -99,6 +107,9 @@ public final class RochaMinigamesExtension implements AuraExtension {
         if (service != null) {
             service.shutdown();
             HandlerList.unregisterAll(service);
+            HandlerList.unregisterAll(service.bedwars());
+            HandlerList.unregisterAll(service.bedwars().shop());
+            HandlerList.unregisterAll(service.duel());
             service = null;
         }
         if (menu != null) {

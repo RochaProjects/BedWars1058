@@ -1,0 +1,2186 @@
+package rocha.minigames;
+
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Bed;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Fireball;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionType;
+import rocha.aura.api.extension.ExtensionContext;
+import rocha.aura.api.presence.PresenceContext;
+import rocha.aura.api.presence.PresenceTeam;
+import rocha.aura.api.presence.SidebarContent;
+import rocha.aura.api.session.ContextSessionApi;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * BedWars classic inside the Lite extension shell, reusing the
+ * master engine's arena format, shop prices and match shape
+ * (queue/waiting, teams, generators, shop/upgrades, bed, respawn,
+ * elimination to spectator, rejoin window, arena reset) without
+ * porting its ownership: survival inventory/XP/tab/nametag/board
+ * stay with the Lite through sessions()/presence(), stats/level
+ * stay in the extension folder, rewards are idempotent server
+ * money. An existing arena config + world is reused as-is; with
+ * none, a generated default arena makes the mode really playable.
+ *
+ * <p>Anti-duplication: death drops only match currency (to the
+ * killer when there is one), permanent kit cannot be dropped or
+ * stored, team/ender chests are virtual per-match inventories that
+ * die with the match, spectators cannot interact/pick up/drop,
+ * placed/broken blocks are journaled and restored on reset, and
+ * leaving/disconnecting clears the match inventory before the host
+ * restores the survival snapshot.
+ */
+final class BedwarsEngine implements Listener, BedwarsShop.Host {
+    enum State { WAITING, COUNTDOWN, RUNNING, ENDING }
+
+    static final String MODE_ID = "bedwars";
+
+    private static final class Team {
+        final ArenaDef.TeamDef def;
+        final Set<UUID> members = new HashSet<>();
+        final Map<BedwarsShop.Upgrade, Integer> upgrades =
+                new EnumMap<>(BedwarsShop.Upgrade.class);
+        boolean bedAlive = true;
+        boolean trapArmed;
+
+        Team(ArenaDef.TeamDef def) { this.def = def; }
+    }
+
+    private static final class Member {
+        final UUID id;
+        String name;
+        int team;
+        boolean alive = true;
+        boolean spectator;
+        boolean disconnected;
+        long disconnectDeadline;
+        int respawnSeconds;
+        int armorTier;
+        int swordTier;
+        boolean shears;
+        int pickTier;
+        int axeTier;
+        UUID lastAttacker;
+        long lastAttackAt;
+
+        Member(UUID id, String name, int team) {
+            this.id = id;
+            this.name = name;
+            this.team = team;
+        }
+    }
+
+    private static final class Match {
+        final String id;
+        final ArenaDef def;
+        World world;
+        State state = State.WAITING;
+        int countdown;
+        int elapsed;
+        int startedWith;
+        int endCountdown;
+        boolean bedBreakDone;
+        final List<Team> teams = new ArrayList<>();
+        final Map<UUID, Member> members = new LinkedHashMap<>();
+        final Set<String> placed = new HashSet<>();
+        final Map<String, BlockData> brokenOriginal = new HashMap<>();
+        final List<Entity> npcs = new ArrayList<>();
+        final Map<Integer, Inventory> teamChests = new HashMap<>();
+        final Map<UUID, Inventory> enderChests = new HashMap<>();
+        int ironTick;
+        int goldTick;
+        int diamondTick;
+        int emeraldTick;
+
+        Match(String id, ArenaDef def) {
+            this.id = id;
+            this.def = def;
+            for (ArenaDef.TeamDef team : def.teams())
+                teams.add(new Team(team));
+        }
+    }
+
+    private record Pos(int x, int y, int z) {
+        static Pos of(Block block) {
+            return new Pos(block.getX(), block.getY(), block.getZ());
+        }
+
+        String key() { return x + "," + y + "," + z; }
+    }
+
+    private final ExtensionContext context;
+    private final MinigamesLang lang;
+    private final MinigamesConfig config;
+    private final PlayerDataStore data;
+    private final MinigameService service;
+    private final BedwarsShop shop;
+    private final Map<String, Match> matches = new LinkedHashMap<>();
+    private final Map<UUID, Match> byPlayer = new HashMap<>();
+    private final List<UUID> queue = new ArrayList<>();
+    private Object tickTask;
+    private int matchCounter;
+
+    BedwarsEngine(ExtensionContext context, MinigamesLang lang,
+                  MinigamesConfig config, PlayerDataStore data,
+                  MinigameService service, BedrockForms forms) {
+        this.context = context;
+        this.lang = lang;
+        this.config = config;
+        this.data = data;
+        this.service = service;
+        this.shop = new BedwarsShop(context, lang, forms, this);
+    }
+
+    BedwarsShop shop() { return shop; }
+
+    void start() {
+        ensureArenas();
+        try {
+            tickTask = Bukkit.getGlobalRegionScheduler()
+                    .runAtFixedRate(context.plugin(),
+                            task -> tick(), 20, 20);
+        } catch (Throwable ignored) {
+            tickTask = Bukkit.getScheduler().runTaskTimer(
+                    context.plugin(), this::tick, 20, 20);
+        }
+    }
+
+    void shutdown() {
+        if (tickTask instanceof org.bukkit.scheduler.BukkitTask task)
+            task.cancel();
+        else if (tickTask instanceof io.papermc.paper.threadedregions
+                .scheduler.ScheduledTask task)
+            task.cancel();
+        for (Match match : matches.values()) {
+            removeNpcs(match);
+            resetArena(match);
+        }
+        matches.clear();
+        byPlayer.clear();
+        queue.clear();
+    }
+
+    /** Loads detected arena worlds; builds the generated default. */
+    void ensureArenas() {
+        for (ArenaDef def : config.arenas()) {
+            Match match = matches.computeIfAbsent(def.id(),
+                    id -> new Match(newMatchId(def), def));
+            if (match.world == null) {
+                match.world = service.ensureWorldRaw(def.worldName());
+                if (match.world != null && def.generated())
+                    buildGeneratedArena(match);
+            }
+        }
+    }
+
+    private String newMatchId(ArenaDef def) {
+        return def.id() + "-" + System.currentTimeMillis() + "-"
+                + (++matchCounter);
+    }
+
+    int playerCount() {
+        int count = queue.size();
+        for (Match match : matches.values())
+            count += match.members.size();
+        return count;
+    }
+
+    boolean inMatch(Player player) {
+        return byPlayer.containsKey(player.getUniqueId());
+    }
+
+    boolean inQueue(Player player) {
+        return queue.contains(player.getUniqueId());
+    }
+
+    void leaveQueue(Player player) {
+        if (queue.remove(player.getUniqueId()))
+            player.sendMessage(lang.tr("bedwars.queue-left"));
+    }
+
+    // ---- join / leave / rejoin ----
+
+    void join(Player player, String arenaId) {
+        if (inMatch(player)) {
+            player.sendMessage(lang.tr("bedwars.already"));
+            return;
+        }
+        ensureArenas();
+        Match target = null;
+        if (arenaId != null && !arenaId.isBlank()) {
+            for (Match match : matches.values())
+                if (match.def.id().equalsIgnoreCase(arenaId)
+                        || match.def.displayName()
+                                .equalsIgnoreCase(arenaId))
+                    target = match;
+            if (target == null) {
+                player.sendMessage(lang.tr("bedwars.arena-unknown",
+                        "arena", arenaId));
+                return;
+            }
+            if (!joinable(target)) {
+                player.sendMessage(lang.tr("bedwars.arena-busy",
+                        "arena", displayName(target.def)));
+                return;
+            }
+        } else {
+            for (Match match : matches.values())
+                if (joinable(match)) {
+                    target = match;
+                    break;
+                }
+        }
+        if (target == null) {
+            if (!queue.contains(player.getUniqueId()))
+                queue.add(player.getUniqueId());
+            player.sendMessage(lang.tr("bedwars.queued",
+                    "position", Integer.toString(
+                            queue.indexOf(player.getUniqueId()) + 1)));
+            return;
+        }
+        queue.remove(player.getUniqueId());
+        joinMatch(player, target);
+    }
+
+    private boolean joinable(Match match) {
+        return match.world != null
+                && (match.state == State.WAITING
+                        || match.state == State.COUNTDOWN)
+                && match.members.size() < match.def.capacity();
+    }
+
+    private void joinMatch(Player player, Match match) {
+        List<Integer> sizes = new ArrayList<>();
+        for (Team team : match.teams) sizes.add(team.members.size());
+        int teamIndex = MatchRules.pickTeam(sizes,
+                match.def.maxInTeam());
+        if (teamIndex < 0) {
+            player.sendMessage(lang.tr("bedwars.arena-busy",
+                    "arena", displayName(match.def)));
+            return;
+        }
+        Member member = new Member(player.getUniqueId(),
+                player.getName(), teamIndex);
+        match.members.put(member.id, member);
+        match.teams.get(teamIndex).members.add(member.id);
+        byPlayer.put(member.id, match);
+        service.setPlace(player, MinigameService.Place.BEDWARS);
+        service.changeMode(player, MODE_ID);
+        service.clearMinigameInventory(player);
+        player.setGameMode(GameMode.ADVENTURE);
+        service.heal(player);
+        player.teleport(location(match.world,
+                match.def.waitingPoint()));
+        giveWaitingItems(player);
+        refreshVisuals(player);
+        announce(match, "bedwars.joined", "player", player.getName(),
+                "count", Integer.toString(match.members.size()),
+                "max", Integer.toString(match.def.capacity()));
+        player.sendMessage(lang.tr("bedwars.your-team", "team",
+                teamName(match.teams.get(teamIndex))));
+        maybeCountdown(match);
+    }
+
+    private void giveWaitingItems(Player player) {
+        var inventory = player.getInventory();
+        inventory.setItem(0, service.lobbyItem(Material.COMPASS,
+                "bedwars-team", "bedwars.item-team",
+                "bedwars.item-team-lore"));
+        inventory.setItem(8, service.lobbyItem(Material.OAK_DOOR,
+                "bedwars-leave", "bedwars.item-leave",
+                "bedwars.item-leave-lore"));
+        inventory.setHeldItemSlot(0);
+    }
+
+    /** Voluntary leave: eliminate if running, then back to lobby. */
+    void leave(Player player, boolean toLobby) {
+        leaveQueue(player);
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (match.state == State.RUNNING && member != null
+                && member.alive && !member.spectator) {
+            member.alive = false;
+            announce(match, "bedwars.left-match", "player",
+                    player.getName());
+        }
+        detach(player, match);
+        if (toLobby) service.backToLobby(player);
+        afterMemberGone(match);
+    }
+
+    /** Leaving to survival: same elimination, host restores profile. */
+    void detachForSurvival(Player player) {
+        queue.remove(player.getUniqueId());
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (match.state == State.RUNNING && member != null
+                && member.alive && !member.spectator)
+            member.alive = false;
+        detach(player, match);
+        afterMemberGone(match);
+    }
+
+    private void detach(Player player, Match match) {
+        Member member = match.members.remove(player.getUniqueId());
+        if (member != null)
+            match.teams.get(member.team).members
+                    .remove(player.getUniqueId());
+        byPlayer.remove(player.getUniqueId());
+        service.clearMinigameInventory(player);
+    }
+
+    void onQuit(Player player) {
+        queue.remove(player.getUniqueId());
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (match.state != State.RUNNING || member == null
+                || member.spectator) {
+            // Waiting/spectator disconnect simply leaves the match.
+            match.members.remove(player.getUniqueId());
+            if (member != null)
+                match.teams.get(member.team).members
+                        .remove(player.getUniqueId());
+            byPlayer.remove(player.getUniqueId());
+            afterMemberGone(match);
+            return;
+        }
+        // Running: hold the slot for the rejoin window. The host
+        // journal returns the survival profile on reconnect; the
+        // match slot here is extension state only.
+        member.disconnected = true;
+        member.disconnectDeadline = System.currentTimeMillis()
+                + config.rejoinWindowSeconds() * 1000L;
+        data.markDisconnectedInMatch(player.getUniqueId(), MODE_ID,
+                match.def.id(), member.disconnectDeadline);
+        announce(match, "bedwars.disconnected", "player",
+                player.getName());
+    }
+
+    boolean rejoin(Player player, String arenaId) {
+        Match match = arenaId == null ? null : matches.get(arenaId);
+        if (match == null) return false;
+        Member member = match.members.get(player.getUniqueId());
+        if (member == null || !member.disconnected
+                || match.state != State.RUNNING)
+            return false;
+        member.disconnected = false;
+        member.name = player.getName();
+        data.clearRejoin(player.getUniqueId());
+        service.setPlace(player, MinigameService.Place.BEDWARS);
+        service.changeMode(player, MODE_ID);
+        service.clearMinigameInventory(player);
+        service.heal(player);
+        if (member.alive && !member.spectator) {
+            player.setGameMode(GameMode.SURVIVAL);
+            player.teleport(location(match.world,
+                    match.teams.get(member.team).def.spawn()));
+            applyKit(player, match, member);
+        } else {
+            makeSpectator(player, match, member, false);
+        }
+        refreshVisuals(player);
+        announce(match, "bedwars.rejoined", "player",
+                player.getName());
+        return true;
+    }
+
+    private void afterMemberGone(Match match) {
+        if (match.state == State.COUNTDOWN
+                && match.members.size() < match.def.minPlayers()) {
+            match.state = State.WAITING;
+            announce(match, "bedwars.countdown-cancelled");
+        }
+        if (match.state == State.RUNNING) checkWinner(match);
+        refreshAllVisuals(match);
+    }
+
+    // ---- match flow ----
+
+    private void maybeCountdown(Match match) {
+        if (match.state != State.WAITING) return;
+        if (match.members.size() >= match.def.minPlayers()) {
+            match.state = State.COUNTDOWN;
+            match.countdown = match.members.size()
+                    >= match.def.capacity() ? 5
+                    : config.bedwarsCountdownSeconds();
+            announce(match, "bedwars.countdown-start", "seconds",
+                    Integer.toString(match.countdown));
+        }
+    }
+
+    /** Admin force-start (testing with fewer than minPlayers). */
+    void forceStart(Player player) {
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null
+                || (match.state != State.WAITING
+                        && match.state != State.COUNTDOWN)) {
+            player.sendMessage(lang.tr("bedwars.force-unavailable"));
+            return;
+        }
+        startMatch(match);
+    }
+
+    private void startMatch(Match match) {
+        ensureArenas();
+        if (match.world == null) return;
+        // Fresh match id: reward keys are per match, never reused.
+        Match fresh = new Match(match.id, match.def);
+        fresh.world = match.world;
+        fresh.members.putAll(match.members);
+        for (int i = 0; i < fresh.teams.size(); i++)
+            fresh.teams.get(i).members
+                    .addAll(match.teams.get(i).members);
+        matches.put(match.def.id(), fresh);
+        for (UUID id : fresh.members.keySet())
+            byPlayer.put(id, fresh);
+        match = fresh;
+        match.state = State.RUNNING;
+        match.elapsed = 0;
+        match.startedWith = match.members.size();
+        if (match.def.generated()) buildGeneratedArena(match);
+        ensureBeds(match);
+        spawnNpcs(match);
+        for (Member member : match.members.values()) {
+            Player player = Bukkit.getPlayer(member.id);
+            data.recordGame(member.id);
+            if (player == null) continue;
+            service.clearMinigameInventory(player);
+            service.heal(player);
+            player.setGameMode(GameMode.SURVIVAL);
+            player.teleport(location(match.world,
+                    match.teams.get(member.team).def.spawn()));
+            applyKit(player, match, member);
+            refreshVisuals(player);
+        }
+        announce(match, "bedwars.started", "arena",
+                displayName(match.def));
+    }
+
+    private void checkWinner(Match match) {
+        if (match.state != State.RUNNING) return;
+        // A solo force-started test match runs until leave/timeout.
+        if (match.startedWith <= 1) return;
+        List<MatchRules.TeamState> states = new ArrayList<>();
+        for (Team team : match.teams)
+            states.add(new MatchRules.TeamState(team.bedAlive,
+                    aliveCount(match, team)));
+        int winner = MatchRules.winner(states);
+        if (winner != -2) endMatch(match, winner);
+    }
+
+    private int aliveCount(Match match, Team team) {
+        int count = 0;
+        for (UUID id : team.members) {
+            Member member = match.members.get(id);
+            if (member != null && member.alive && !member.spectator)
+                count++;
+        }
+        return count;
+    }
+
+    private void endMatch(Match match, int winnerTeam) {
+        match.state = State.ENDING;
+        match.endCountdown = 8;
+        ContextSessionApi sessions = context.sessions();
+        if (winnerTeam >= 0) {
+            Team team = match.teams.get(winnerTeam);
+            announce(match, "bedwars.winner", "team", teamName(team));
+            for (UUID id : team.members) {
+                data.recordBedwarsWin(id, config.bedwarsWinLevelXp());
+                if (sessions != null
+                        && config.bedwarsWinRewardCents() > 0)
+                    sessions.rewardMoney(id,
+                            config.bedwarsWinRewardCents(),
+                            "bedwars-win",
+                            MatchRules.bedwarsWinKey(match.id, id));
+                Player player = Bukkit.getPlayer(id);
+                if (player != null)
+                    player.sendMessage(lang.tr("bedwars.victory",
+                            "coins", Long.toString(
+                                    config.bedwarsWinRewardCents()
+                                            / 100)));
+            }
+        } else {
+            announce(match, "bedwars.draw");
+        }
+        for (Member member : match.members.values()) {
+            Player player = Bukkit.getPlayer(member.id);
+            if (player != null) refreshVisuals(player);
+        }
+    }
+
+    private void finishMatch(Match match) {
+        List<Player> online = new ArrayList<>();
+        for (Member member : match.members.values()) {
+            Player player = Bukkit.getPlayer(member.id);
+            if (player != null) online.add(player);
+            byPlayer.remove(member.id);
+        }
+        match.members.clear();
+        for (Team team : match.teams) team.members.clear();
+        resetArena(match);
+        Match fresh = new Match(newMatchId(match.def), match.def);
+        fresh.world = match.world;
+        matches.put(match.def.id(), fresh);
+        for (Player player : online) service.backToLobby(player);
+        // Queued players enter the freed arena without a manual step.
+        List<UUID> waiting = new ArrayList<>(queue);
+        for (UUID id : waiting) {
+            Player player = Bukkit.getPlayer(id);
+            if (player == null) {
+                queue.remove(id);
+                continue;
+            }
+            if (service.placeOf(player)
+                    == MinigameService.Place.LOBBY)
+                join(player, null);
+        }
+    }
+
+    // ---- tick ----
+
+    private void tick() {
+        for (Match match : List.copyOf(matches.values())) {
+            try {
+                tickMatch(match);
+            } catch (Throwable failure) {
+                context.logger().warning("BedWars tick: " + failure);
+            }
+        }
+    }
+
+    private void tickMatch(Match match) {
+        switch (match.state) {
+            case WAITING -> maybeCountdown(match);
+            case COUNTDOWN -> {
+                if (match.members.size() < match.def.minPlayers()) {
+                    match.state = State.WAITING;
+                    announce(match, "bedwars.countdown-cancelled");
+                    break;
+                }
+                match.countdown--;
+                if (match.countdown <= 5 && match.countdown > 0)
+                    announce(match, "bedwars.countdown", "seconds",
+                            Integer.toString(match.countdown));
+                if (match.countdown <= 0) startMatch(match);
+                else refreshAllVisuals(match);
+            }
+            case RUNNING -> tickRunning(match);
+            case ENDING -> {
+                if (--match.endCountdown <= 0) finishMatch(match);
+            }
+        }
+    }
+
+    private void tickRunning(Match match) {
+        match.elapsed++;
+        // Disconnected slots expire into elimination.
+        long now = System.currentTimeMillis();
+        for (Member member : List.copyOf(match.members.values())) {
+            if (member.disconnected
+                    && now > member.disconnectDeadline) {
+                member.disconnected = false;
+                member.alive = false;
+                member.spectator = true;
+                match.members.remove(member.id);
+                match.teams.get(member.team).members.remove(member.id);
+                byPlayer.remove(member.id);
+                data.clearRejoin(member.id);
+                announce(match, "bedwars.rejoin-expired", "player",
+                        member.name);
+            }
+        }
+        // Respawn timers.
+        for (Member member : match.members.values()) {
+            if (member.respawnSeconds > 0 && !member.disconnected) {
+                member.respawnSeconds--;
+                Player player = Bukkit.getPlayer(member.id);
+                if (player != null && member.respawnSeconds > 0)
+                    player.sendMessage(lang.tr("bedwars.respawn-in",
+                            "seconds", Integer.toString(
+                                    member.respawnSeconds)));
+                if (member.respawnSeconds == 0 && player != null
+                        && member.alive) {
+                    player.setGameMode(GameMode.SURVIVAL);
+                    player.teleport(location(match.world,
+                            match.teams.get(member.team).def.spawn()));
+                    service.heal(player);
+                    applyKit(player, match, member);
+                    refreshVisuals(player);
+                }
+            }
+        }
+        tickGenerators(match);
+        tickTeamEffects(match);
+        // Phases: beds break, then the match limit decides.
+        int bedBreakAt = config.bedwarsBedBreakMinutes() * 60;
+        if (!match.bedBreakDone && bedBreakAt > 0
+                && match.elapsed >= bedBreakAt) {
+            match.bedBreakDone = true;
+            for (Team team : match.teams)
+                if (team.bedAlive) {
+                    team.bedAlive = false;
+                    removeBedBlocks(match, team);
+                }
+            announce(match, "bedwars.beds-broken");
+        }
+        if (match.elapsed >= config.bedwarsMatchLimitMinutes() * 60) {
+            List<MatchRules.TeamState> states = new ArrayList<>();
+            for (Team team : match.teams)
+                states.add(new MatchRules.TeamState(team.bedAlive,
+                        aliveCount(match, team)));
+            endMatch(match, MatchRules.timeoutWinner(states));
+            return;
+        }
+        checkWinner(match);
+        if (match.state == State.RUNNING) refreshAllVisuals(match);
+    }
+
+    private void tickGenerators(Match match) {
+        int phaseTier = match.elapsed >= 900 ? 2
+                : match.elapsed >= 420 ? 1 : 0;
+        for (Team team : match.teams) {
+            if (team.members.isEmpty()) continue;
+            int forge = upgradeLevel(team, BedwarsShop.Upgrade.FORGE);
+            if (match.elapsed % MatchRules.generatorIntervalSeconds(
+                    config.ironSeconds(), forge) == 0)
+                for (var point : team.def.iron())
+                    spawnResource(match, point, Material.IRON_INGOT, 48);
+            if (match.elapsed % MatchRules.generatorIntervalSeconds(
+                    config.goldSeconds(), forge) == 0)
+                for (var point : team.def.gold())
+                    spawnResource(match, point, Material.GOLD_INGOT, 16);
+        }
+        if (match.elapsed % MatchRules.generatorIntervalSeconds(
+                config.diamondSeconds(), phaseTier) == 0)
+            for (var point : match.def.diamond())
+                spawnResource(match, point, Material.DIAMOND, 8);
+        if (match.elapsed % MatchRules.generatorIntervalSeconds(
+                config.emeraldSeconds(), phaseTier) == 0)
+            for (var point : match.def.emerald())
+                spawnResource(match, point, Material.EMERALD, 4);
+    }
+
+    private void spawnResource(Match match,
+                               MinigamesConfig.Point point,
+                               Material material, int cap) {
+        if (match.world == null || point == null) return;
+        Location at = location(match.world, point).add(0, 0.6, 0);
+        long nearby = match.world.getNearbyEntities(at, 2.5, 2.5, 2.5)
+                .stream()
+                .filter(entity -> entity instanceof Item item
+                        && item.getItemStack().getType() == material)
+                .count();
+        if (nearby >= cap) return;
+        Item item = match.world.dropItem(at, new ItemStack(material));
+        item.setVelocity(new org.bukkit.util.Vector(0, 0.05, 0));
+        item.setPickupDelay(0);
+    }
+
+    private void tickTeamEffects(Match match) {
+        for (Team team : match.teams) {
+            boolean healPool = upgradeLevel(team,
+                    BedwarsShop.Upgrade.HEAL_POOL) > 0;
+            int haste = upgradeLevel(team, BedwarsShop.Upgrade.HASTE);
+            Location base = location(match.world, team.def.spawn());
+            for (UUID id : team.members) {
+                Player player = Bukkit.getPlayer(id);
+                Member member = match.members.get(id);
+                if (player == null || member == null || !member.alive
+                        || member.spectator) continue;
+                if (haste > 0)
+                    player.addPotionEffect(new PotionEffect(
+                            PotionEffectType.HASTE, 40, haste - 1,
+                            true, false));
+                if (healPool && player.getWorld() == match.world
+                        && player.getLocation().distanceSquared(base)
+                                <= 64)
+                    player.addPotionEffect(new PotionEffect(
+                            PotionEffectType.REGENERATION, 40, 0,
+                            true, false));
+                updateCompass(player, match, member);
+            }
+            if (team.trapArmed) {
+                for (Member member : match.members.values()) {
+                    if (member.team == match.teams.indexOf(team)
+                            || !member.alive || member.spectator
+                            || member.disconnected) continue;
+                    Player enemy = Bukkit.getPlayer(member.id);
+                    if (enemy == null
+                            || enemy.getWorld() != match.world)
+                        continue;
+                    if (enemy.getLocation().distanceSquared(base)
+                            <= 144) {
+                        team.trapArmed = false;
+                        team.upgrades.put(BedwarsShop.Upgrade.TRAP, 0);
+                        enemy.addPotionEffect(new PotionEffect(
+                                PotionEffectType.BLINDNESS, 100, 0));
+                        enemy.addPotionEffect(new PotionEffect(
+                                PotionEffectType.SLOWNESS, 100, 1));
+                        announceTeam(match, team, "bedwars.trap");
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    private void updateCompass(Player player, Match match,
+                               Member member) {
+        Player nearest = null;
+        double best = Double.MAX_VALUE;
+        for (Member other : match.members.values()) {
+            if (other.team == member.team || !other.alive
+                    || other.spectator || other.disconnected) continue;
+            Player enemy = Bukkit.getPlayer(other.id);
+            if (enemy == null || enemy.getWorld() != match.world)
+                continue;
+            double distance = enemy.getLocation()
+                    .distanceSquared(player.getLocation());
+            if (distance < best) {
+                best = distance;
+                nearest = enemy;
+            }
+        }
+        if (nearest != null)
+            player.setCompassTarget(nearest.getLocation());
+    }
+
+    // ---- kit / shop host ----
+
+    private ItemStack permanent(Material material, String nameKey) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            if (nameKey != null) meta.setDisplayName(lang.tr(nameKey));
+            meta.getPersistentDataContainer().set(permanentKey(),
+                    PersistentDataType.BYTE, (byte) 1);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private NamespacedKey permanentKey() {
+        return new NamespacedKey(context.plugin(),
+                "minigames_permanent");
+    }
+
+    boolean isPermanent(ItemStack stack) {
+        return stack != null && stack.hasItemMeta()
+                && stack.getItemMeta().getPersistentDataContainer()
+                        .has(permanentKey(), PersistentDataType.BYTE);
+    }
+
+    private void applyKit(Player player, Match match, Member member) {
+        Team team = match.teams.get(member.team);
+        var inventory = player.getInventory();
+        // Keep bought resources/blocks across respawn? No: reference
+        // drops them on death; respawn is a clean permanent kit.
+        service.clearMinigameInventory(player);
+        inventory.setHelmet(dyedLeather(Material.LEATHER_HELMET, team));
+        inventory.setChestplate(
+                dyedLeather(Material.LEATHER_CHESTPLATE, team));
+        Material[] leggings = {Material.LEATHER_LEGGINGS,
+                Material.CHAINMAIL_LEGGINGS, Material.IRON_LEGGINGS,
+                Material.DIAMOND_LEGGINGS};
+        Material[] boots = {Material.LEATHER_BOOTS,
+                Material.CHAINMAIL_BOOTS, Material.IRON_BOOTS,
+                Material.DIAMOND_BOOTS};
+        ItemStack legs = permanent(leggings[member.armorTier], null);
+        ItemStack feet = permanent(boots[member.armorTier], null);
+        int protection = upgradeLevel(team,
+                BedwarsShop.Upgrade.PROTECTION);
+        if (protection > 0) {
+            legs.addUnsafeEnchantment(Enchantment.PROTECTION,
+                    protection);
+            feet.addUnsafeEnchantment(Enchantment.PROTECTION,
+                    protection);
+        }
+        inventory.setLeggings(legs);
+        inventory.setBoots(feet);
+        inventory.setItem(0, sword(match, member));
+        if (member.shears)
+            inventory.addItem(permanent(Material.SHEARS, null));
+        if (member.pickTier > 0)
+            inventory.addItem(tool(member.pickTier, true));
+        if (member.axeTier > 0)
+            inventory.addItem(tool(member.axeTier, false));
+        inventory.setItem(8, permanent(Material.COMPASS,
+                "bedwars.item-tracker"));
+    }
+
+    private ItemStack dyedLeather(Material material, Team team) {
+        ItemStack stack = permanent(material, null);
+        if (stack.getItemMeta() instanceof LeatherArmorMeta meta) {
+            meta.setColor(switch (team.def.colorName()) {
+                case "RED", "DARK_RED" -> org.bukkit.Color.RED;
+                case "BLUE", "DARK_BLUE" -> org.bukkit.Color.BLUE;
+                case "GREEN", "DARK_GREEN" -> org.bukkit.Color.GREEN;
+                case "YELLOW" -> org.bukkit.Color.YELLOW;
+                case "AQUA", "CYAN" -> org.bukkit.Color.AQUA;
+                case "PINK" -> org.bukkit.Color.FUCHSIA;
+                case "GRAY", "DARK_GRAY" -> org.bukkit.Color.GRAY;
+                case "WHITE" -> org.bukkit.Color.WHITE;
+                default -> org.bukkit.Color.WHITE;
+            });
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private ItemStack sword(Match match, Member member) {
+        Material[] swords = {Material.WOODEN_SWORD,
+                Material.STONE_SWORD, Material.IRON_SWORD,
+                Material.DIAMOND_SWORD};
+        ItemStack stack = permanent(swords[member.swordTier], null);
+        int sharpness = upgradeLevel(match.teams.get(member.team),
+                BedwarsShop.Upgrade.SHARPNESS);
+        if (sharpness > 0)
+            stack.addUnsafeEnchantment(Enchantment.SHARPNESS,
+                    sharpness);
+        return stack;
+    }
+
+    private ItemStack tool(int tier, boolean pickaxe) {
+        Material[] picks = {Material.WOODEN_PICKAXE,
+                Material.IRON_PICKAXE, Material.GOLDEN_PICKAXE,
+                Material.DIAMOND_PICKAXE};
+        Material[] axes = {Material.WOODEN_AXE, Material.IRON_AXE,
+                Material.GOLDEN_AXE, Material.DIAMOND_AXE};
+        ItemStack stack = permanent(
+                (pickaxe ? picks : axes)[Math.min(3, tier - 1)], null);
+        stack.addUnsafeEnchantment(Enchantment.EFFICIENCY, tier);
+        return stack;
+    }
+
+    private int upgradeLevel(Team team, BedwarsShop.Upgrade upgrade) {
+        return team.upgrades.getOrDefault(upgrade, 0);
+    }
+
+    @Override
+    public boolean canShop(Player player) {
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null || match.state != State.RUNNING) return false;
+        Member member = match.members.get(player.getUniqueId());
+        return member != null && member.alive && !member.spectator
+                && member.respawnSeconds == 0;
+    }
+
+    @Override
+    public Material teamWool(Player player) {
+        Match match = byPlayer.get(player.getUniqueId());
+        Member member = match == null ? null
+                : match.members.get(player.getUniqueId());
+        return member == null ? Material.WHITE_WOOL
+                : match.teams.get(member.team).def.wool();
+    }
+
+    @Override
+    public boolean canReceive(Player player, BedwarsShop.ShopItem item) {
+        Match match = byPlayer.get(player.getUniqueId());
+        Member member = match.members.get(player.getUniqueId());
+        switch (item.kind()) {
+            case CHAINMAIL_ARMOR, IRON_ARMOR, DIAMOND_ARMOR -> {
+                int tier = switch (item.kind()) {
+                    case CHAINMAIL_ARMOR -> 1;
+                    case IRON_ARMOR -> 2;
+                    default -> 3;
+                };
+                if (member.armorTier >= tier) {
+                    player.sendMessage(lang.tr("shop.already-have"));
+                    return false;
+                }
+                return true;
+            }
+            case STONE_SWORD, IRON_SWORD, DIAMOND_SWORD -> {
+                int tier = switch (item.kind()) {
+                    case STONE_SWORD -> 1;
+                    case IRON_SWORD -> 2;
+                    default -> 3;
+                };
+                if (member.swordTier >= tier) {
+                    player.sendMessage(lang.tr("shop.already-have"));
+                    return false;
+                }
+                return true;
+            }
+            case SHEARS -> {
+                if (member.shears) {
+                    player.sendMessage(lang.tr("shop.already-have"));
+                    return false;
+                }
+                return hasSpace(player);
+            }
+            case PICKAXE -> {
+                if (member.pickTier >= 4) {
+                    player.sendMessage(lang.tr("shop.already-have"));
+                    return false;
+                }
+                return member.pickTier > 0 || hasSpace(player);
+            }
+            case AXE -> {
+                if (member.axeTier >= 4) {
+                    player.sendMessage(lang.tr("shop.already-have"));
+                    return false;
+                }
+                return member.axeTier > 0 || hasSpace(player);
+            }
+            default -> {
+                if (!hasSpace(player)) {
+                    player.sendMessage(
+                            lang.tr("shop.inventory-full"));
+                    return false;
+                }
+                return true;
+            }
+        }
+    }
+
+    private boolean hasSpace(Player player) {
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack == null || stack.getType() == Material.AIR)
+                return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void grant(Player player, BedwarsShop.ShopItem item) {
+        Match match = byPlayer.get(player.getUniqueId());
+        Member member = match.members.get(player.getUniqueId());
+        Team team = match.teams.get(member.team);
+        var inventory = player.getInventory();
+        switch (item.kind()) {
+            case WOOL -> add(player, new ItemStack(team.def.wool(), 16));
+            case WOOD -> add(player,
+                    new ItemStack(Material.OAK_PLANKS, 16));
+            case END_STONE -> add(player,
+                    new ItemStack(Material.END_STONE, 12));
+            case OBSIDIAN -> add(player,
+                    new ItemStack(Material.OBSIDIAN, 4));
+            case LADDER -> add(player,
+                    new ItemStack(Material.LADDER, 16));
+            case STONE_SWORD, IRON_SWORD, DIAMOND_SWORD -> {
+                member.swordTier = switch (item.kind()) {
+                    case STONE_SWORD -> 1;
+                    case IRON_SWORD -> 2;
+                    default -> 3;
+                };
+                for (int slot = 0; slot < 36; slot++) {
+                    ItemStack stack = inventory.getItem(slot);
+                    if (stack != null && isPermanent(stack)
+                            && stack.getType().name()
+                                    .endsWith("_SWORD"))
+                        inventory.setItem(slot, null);
+                }
+                inventory.setItem(0, sword(match, member));
+            }
+            case KNOCKBACK_STICK -> {
+                ItemStack stick = new ItemStack(Material.STICK);
+                stick.addUnsafeEnchantment(Enchantment.KNOCKBACK, 1);
+                add(player, stick);
+            }
+            case CHAINMAIL_ARMOR -> {
+                member.armorTier = 1;
+                reapplyArmor(player, match, member);
+            }
+            case IRON_ARMOR -> {
+                member.armorTier = 2;
+                reapplyArmor(player, match, member);
+            }
+            case DIAMOND_ARMOR -> {
+                member.armorTier = 3;
+                reapplyArmor(player, match, member);
+            }
+            case SHEARS -> {
+                member.shears = true;
+                add(player, permanent(Material.SHEARS, null));
+            }
+            case PICKAXE -> {
+                member.pickTier++;
+                replaceTool(player, true, member.pickTier);
+            }
+            case AXE -> {
+                member.axeTier++;
+                replaceTool(player, false, member.axeTier);
+            }
+            case BOW -> {
+                ItemStack bow = new ItemStack(Material.BOW);
+                bow.addUnsafeEnchantment(Enchantment.POWER, 1);
+                add(player, bow);
+            }
+            case ARROWS -> add(player,
+                    new ItemStack(Material.ARROW, 8));
+            case GOLDEN_APPLE -> add(player,
+                    new ItemStack(Material.GOLDEN_APPLE));
+            case ENDER_PEARL -> add(player,
+                    new ItemStack(Material.ENDER_PEARL));
+            case TNT -> add(player, new ItemStack(Material.TNT));
+            case FIREBALL -> add(player,
+                    new ItemStack(Material.FIRE_CHARGE));
+            case WATER_BUCKET -> add(player,
+                    new ItemStack(Material.WATER_BUCKET));
+            case SPEED_POTION -> add(player,
+                    potion(PotionType.SWIFTNESS));
+            case JUMP_POTION -> add(player,
+                    potion(PotionType.LEAPING));
+        }
+    }
+
+    private ItemStack potion(PotionType type) {
+        ItemStack stack = new ItemStack(Material.POTION);
+        if (stack.getItemMeta() instanceof PotionMeta meta) {
+            meta.setBasePotionType(type);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private void add(Player player, ItemStack stack) {
+        var leftover = player.getInventory().addItem(stack);
+        // Space was checked before payment; anything left is dropped
+        // at the player's feet inside the arena, never duplicated.
+        leftover.values().forEach(item ->
+                player.getWorld().dropItemNaturally(
+                        player.getLocation(), item));
+    }
+
+    private void reapplyArmor(Player player, Match match,
+                              Member member) {
+        ItemStack[] contents = player.getInventory().getContents();
+        applyKitPreserving(player, match, member, contents);
+    }
+
+    /** Re-equips permanent kit without touching bought items. */
+    private void applyKitPreserving(Player player, Match match,
+                                    Member member,
+                                    ItemStack[] before) {
+        var inventory = player.getInventory();
+        ItemStack[] kept = new ItemStack[36];
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = before[slot];
+            if (stack != null && !isPermanent(stack))
+                kept[slot] = stack;
+        }
+        applyKit(player, match, member);
+        for (int slot = 0; slot < 36; slot++)
+            if (kept[slot] != null
+                    && inventory.getItem(slot) == null)
+                inventory.setItem(slot, kept[slot]);
+            else if (kept[slot] != null)
+                add(player, kept[slot]);
+    }
+
+    private void replaceTool(Player player, boolean pickaxe, int tier) {
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack != null && isPermanent(stack)
+                    && stack.getType().name()
+                            .endsWith(pickaxe ? "_PICKAXE" : "_AXE")) {
+                inventory.setItem(slot, tool(tier, pickaxe));
+                return;
+            }
+        }
+        add(player, tool(tier, pickaxe));
+    }
+
+    @Override
+    public int upgradeLevel(Player player,
+                            BedwarsShop.Upgrade upgrade) {
+        Match match = byPlayer.get(player.getUniqueId());
+        Member member = match == null ? null
+                : match.members.get(player.getUniqueId());
+        return member == null ? 0 : upgradeLevel(
+                match.teams.get(member.team), upgrade);
+    }
+
+    @Override
+    public void grantUpgrade(Player player,
+                             BedwarsShop.Upgrade upgrade) {
+        Match match = byPlayer.get(player.getUniqueId());
+        Member member = match.members.get(player.getUniqueId());
+        Team team = match.teams.get(member.team);
+        int level = upgradeLevel(team, upgrade) + 1;
+        team.upgrades.put(upgrade, level);
+        if (upgrade == BedwarsShop.Upgrade.TRAP) team.trapArmed = true;
+        announceTeam(match, team, "upgrade.bought", "player",
+                player.getName(), "upgrade",
+                MinigamesLang.plain(lang.tr(
+                        "upgrade." + upgrade.name().toLowerCase(
+                                java.util.Locale.ROOT)
+                                .replace('_', '-'))),
+                "level", Integer.toString(level));
+        // Sharpness/protection apply to living members right away.
+        for (UUID id : team.members) {
+            Player teammate = Bukkit.getPlayer(id);
+            Member other = match.members.get(id);
+            if (teammate == null || other == null || !other.alive
+                    || other.spectator) continue;
+            ItemStack[] before = teammate.getInventory()
+                    .getContents().clone();
+            applyKitPreserving(teammate, match, other, before);
+        }
+    }
+
+    // ---- visuals (declared to the host, never written directly) ----
+
+    String displayName(ArenaDef def) {
+        return def.generated() ? lang.tr("bedwars.default-arena")
+                : def.displayName();
+    }
+
+    private String teamName(Team team) {
+        return ArenaDef.teamName(team.def.id(), lang.portuguese());
+    }
+
+    void refreshVisuals(Player player) {
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null || context.presence() == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (member == null) return;
+        Team team = match.teams.get(member.team);
+        if (member.spectator) {
+            context.presence().setPresence(player,
+                    PresenceContext.match("bedwars-spectator",
+                            "Espectador", "Spectator",
+                            PresenceTeam.of("spectator", "Espectador",
+                                    "Spectator",
+                                    NamedTextColor.GRAY)));
+        } else if (match.state == State.RUNNING
+                || match.state == State.ENDING) {
+            context.presence().setPresence(player,
+                    PresenceContext.match(MODE_ID, "BedWars",
+                            "BedWars", PresenceTeam.of(team.def.id(),
+                                    ArenaDef.teamName(team.def.id(),
+                                            true),
+                                    ArenaDef.teamName(team.def.id(),
+                                            false),
+                                    team.def.color())));
+        } else {
+            // Waiting: cargo nametag, BedWars tab context.
+            context.presence().setPresence(player,
+                    PresenceContext.lobby("bedwars-waiting",
+                            "BedWars", "BedWars"));
+        }
+        context.presence().setSidebar(player, sidebar(match, member));
+        service.showVisualLevel(player);
+    }
+
+    private SidebarContent sidebar(Match match, Member member) {
+        List<String> pt = new ArrayList<>();
+        List<String> en = new ArrayList<>();
+        String arena = displayName(match.def);
+        if (match.state == State.WAITING
+                || match.state == State.COUNTDOWN) {
+            pt.add("&7Arena: &f" + arena);
+            en.add("&7Arena: &f" + arena);
+            pt.add("&fJogadores: &e" + match.members.size() + "/"
+                    + match.def.capacity());
+            en.add("&fPlayers: &e" + match.members.size() + "/"
+                    + match.def.capacity());
+            if (match.state == State.COUNTDOWN) {
+                pt.add("&fComeca em: &e" + match.countdown + "s");
+                en.add("&fStarts in: &e" + match.countdown + "s");
+            }
+            pt.add("");
+            en.add("");
+            pt.add("&e/minigames sair");
+            en.add("&e/minigames leave");
+        } else {
+            String time = String.format("%d:%02d", match.elapsed / 60,
+                    match.elapsed % 60);
+            pt.add("&7Arena: &f" + arena + " &8| &f" + time);
+            en.add("&7Arena: &f" + arena + " &8| &f" + time);
+            pt.add("");
+            en.add("");
+            for (Team team : match.teams) {
+                int alive = aliveCount(match, team);
+                String mark = alive == 0 ? "&c✘"
+                        : team.bedAlive ? "&a✔" : "&e" + alive;
+                String you = match.teams.get(member.team) == team
+                        ? " &7(Voce)" : "";
+                String youEn = match.teams.get(member.team) == team
+                        ? " &7(You)" : "";
+                pt.add(mark + " &f" + ArenaDef.teamName(team.def.id(),
+                        true) + you);
+                en.add(mark + " &f" + ArenaDef.teamName(team.def.id(),
+                        false) + youEn);
+            }
+            pt.add("");
+            en.add("");
+            pt.add(member.spectator ? "&7Espectador" : "&e/minigames sair");
+            en.add(member.spectator ? "&7Spectator"
+                    : "&e/minigames leave");
+        }
+        return SidebarContent.of(lang.raw("pt-BR", "sidebar.bedwars-title"),
+                lang.raw("en-US", "sidebar.bedwars-title"), pt, en);
+    }
+
+    private void refreshAllVisuals(Match match) {
+        for (Member member : match.members.values()) {
+            Player player = Bukkit.getPlayer(member.id);
+            if (player != null) refreshVisuals(player);
+        }
+    }
+
+    private void announce(Match match, String key,
+                          String... tokens) {
+        String message = lang.tr(key, tokens);
+        for (Member member : match.members.values()) {
+            Player player = Bukkit.getPlayer(member.id);
+            if (player != null) player.sendMessage(message);
+        }
+    }
+
+    private void announceTeam(Match match, Team team, String key,
+                              String... tokens) {
+        String message = lang.tr(key, tokens);
+        for (UUID id : team.members) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) player.sendMessage(message);
+        }
+    }
+
+    Location location(World world, MinigamesConfig.Point point) {
+        return new Location(world, point.x(), point.y(), point.z(),
+                point.yaw(), point.pitch());
+    }
+
+    // ---- arena fixtures / reset ----
+
+    /**
+     * Builds (or repairs) the generated arena islands from the
+     * definition points. Only ever called for the generated arena
+     * world; a legacy owner world is never rebuilt.
+     */
+    private void buildGeneratedArena(Match match) {
+        World world = match.world;
+        if (world == null) return;
+        for (Team team : match.teams) {
+            Location spawn = location(world, team.def.spawn());
+            platform(world, spawn.getBlockX(), 64, spawn.getBlockZ(),
+                    5, Material.STONE_BRICKS);
+            border(world, spawn.getBlockX(), 64, spawn.getBlockZ(), 5,
+                    terracotta(team.def.colorName()));
+            // Team chest + ender chest beside the spawn.
+            Block chest = world.getBlockAt(spawn.getBlockX() + 2, 65,
+                    spawn.getBlockZ() + 2);
+            if (chest.getType() == Material.AIR)
+                chest.setType(Material.CHEST, false);
+            Block ender = world.getBlockAt(spawn.getBlockX() - 2, 65,
+                    spawn.getBlockZ() + 2);
+            if (ender.getType() == Material.AIR)
+                ender.setType(Material.ENDER_CHEST, false);
+        }
+        platform(world, 0, 64, 0, 5, Material.SMOOTH_STONE);
+        for (var point : match.def.diamond())
+            platform(world, (int) Math.floor(point.x()), 64,
+                    (int) Math.floor(point.z()), 2,
+                    Material.SMOOTH_STONE);
+        // Waiting platform high above the center.
+        platform(world, 0, 82, 0, 4, Material.GLASS);
+        ensureBeds(match);
+    }
+
+    private Material terracotta(String colorName) {
+        try {
+            return Material.valueOf(colorName + "_TERRACOTTA");
+        } catch (IllegalArgumentException ex) {
+            return Material.TERRACOTTA;
+        }
+    }
+
+    private void platform(World world, int cx, int y, int cz,
+                          int radius, Material material) {
+        for (int x = cx - radius; x <= cx + radius; x++)
+            for (int z = cz - radius; z <= cz + radius; z++) {
+                Block block = world.getBlockAt(x, y, z);
+                if (block.getType() == Material.AIR)
+                    block.setType(material, false);
+            }
+    }
+
+    private void border(World world, int cx, int y, int cz,
+                        int radius, Material material) {
+        for (int x = cx - radius; x <= cx + radius; x++)
+            for (int z = cz - radius; z <= cz + radius; z++)
+                if (Math.abs(x - cx) == radius
+                        || Math.abs(z - cz) == radius) {
+                    Block block = world.getBlockAt(x, y, z);
+                    if (block.getType() == Material.STONE_BRICKS)
+                        block.setType(material, false);
+                }
+    }
+
+    /**
+     * Makes sure every team has a real bed block near its Bed point:
+     * an existing legacy bed is found, a missing one is placed (and
+     * logged) so the match is playable instead of fake.
+     */
+    private void ensureBeds(Match match) {
+        if (match.world == null) return;
+        for (Team team : match.teams) {
+            if (!findBedBlocks(match, team).isEmpty()) continue;
+            Location at = location(match.world, team.def.bedPoint());
+            Block ground = null;
+            for (int y = at.getBlockY() + 2; y >= at.getBlockY() - 6;
+                    y--) {
+                Block block = match.world.getBlockAt(at.getBlockX(), y,
+                        at.getBlockZ());
+                if (block.getType().isSolid()) {
+                    ground = block;
+                    break;
+                }
+            }
+            if (ground == null) continue;
+            Block foot = ground.getRelative(BlockFace.UP);
+            BlockFace facing = facingFromYaw(team.def.bedPoint().yaw());
+            Block head = foot.getRelative(facing);
+            if (!foot.getType().isAir() || !head.getType().isAir())
+                continue;
+            placeBed(foot, head, team.def.bed(), facing);
+            context.logger().info("Cama do time " + team.def.id()
+                    + " colocada na arena " + match.def.id()
+                    + " (estava faltando).");
+        }
+    }
+
+    private BlockFace facingFromYaw(float yaw) {
+        float normalized = ((yaw % 360) + 360) % 360;
+        if (normalized >= 315 || normalized < 45) return BlockFace.SOUTH;
+        if (normalized < 135) return BlockFace.WEST;
+        if (normalized < 225) return BlockFace.NORTH;
+        return BlockFace.EAST;
+    }
+
+    private void placeBed(Block foot, Block head, Material material,
+                          BlockFace facing) {
+        foot.setType(material, false);
+        head.setType(material, false);
+        if (foot.getBlockData() instanceof Bed footData) {
+            footData.setPart(Bed.Part.FOOT);
+            footData.setFacing(facing);
+            foot.setBlockData(footData, false);
+        }
+        if (head.getBlockData() instanceof Bed headData) {
+            headData.setPart(Bed.Part.HEAD);
+            headData.setFacing(facing);
+            head.setBlockData(headData, false);
+        }
+    }
+
+    private List<Block> findBedBlocks(Match match, Team team) {
+        List<Block> beds = new ArrayList<>();
+        Location center = location(match.world, team.def.bedPoint());
+        for (int x = -4; x <= 4; x++)
+            for (int y = -4; y <= 4; y++)
+                for (int z = -4; z <= 4; z++) {
+                    Block block = match.world.getBlockAt(
+                            center.getBlockX() + x,
+                            center.getBlockY() + y,
+                            center.getBlockZ() + z);
+                    if (block.getType().name().endsWith("_BED"))
+                        beds.add(block);
+                }
+        return beds;
+    }
+
+    private void removeBedBlocks(Match match, Team team) {
+        for (Block block : findBedBlocks(match, team)) {
+            match.brokenOriginal.putIfAbsent(Pos.of(block).key(),
+                    block.getBlockData().clone());
+            block.setType(Material.AIR, false);
+        }
+    }
+
+    private void spawnNpcs(Match match) {
+        removeNpcs(match);
+        // Clear stray NPCs from a previous match/crash in this world.
+        if (match.world != null)
+            for (Entity entity : match.world.getEntities())
+                if (entity.getPersistentDataContainer().has(npcKey(),
+                        PersistentDataType.STRING))
+                    entity.remove();
+        for (Team team : match.teams) {
+            if (team.def.shop() != null)
+                spawnNpc(match, team.def.shop(), "shop",
+                        lang.tr("shop.npc-name"),
+                        Villager.Profession.LIBRARIAN);
+            if (team.def.upgrade() != null)
+                spawnNpc(match, team.def.upgrade(), "upgrades",
+                        lang.tr("upgrade.npc-name"),
+                        Villager.Profession.TOOLSMITH);
+        }
+    }
+
+    private NamespacedKey npcKey() {
+        return new NamespacedKey(context.plugin(), "minigames_npc");
+    }
+
+    private void spawnNpc(Match match, MinigamesConfig.Point point,
+                          String action, String name,
+                          Villager.Profession profession) {
+        Location at = location(match.world, point);
+        Villager npc = match.world.spawn(at, Villager.class, villager -> {
+            villager.setAI(false);
+            villager.setInvulnerable(true);
+            villager.setSilent(true);
+            villager.setCollidable(false);
+            villager.setProfession(profession);
+            villager.setCustomName(name);
+            villager.setCustomNameVisible(true);
+            villager.getPersistentDataContainer().set(npcKey(),
+                    PersistentDataType.STRING, action);
+        });
+        match.npcs.add(npc);
+    }
+
+    private void removeNpcs(Match match) {
+        for (Entity npc : match.npcs)
+            if (npc.isValid()) npc.remove();
+        match.npcs.clear();
+    }
+
+    /**
+     * Arena reset without touching the owner's world beyond what
+     * the match changed: placed blocks removed, broken originals
+     * (beds included) restored, NPCs/items cleared, virtual chests
+     * destroyed. Nothing from the match can leak to survival.
+     */
+    private void resetArena(Match match) {
+        removeNpcs(match);
+        if (match.world != null) {
+            for (String key : match.placed) {
+                String[] parts = key.split(",");
+                Block block = match.world.getBlockAt(
+                        Integer.parseInt(parts[0]),
+                        Integer.parseInt(parts[1]),
+                        Integer.parseInt(parts[2]));
+                block.setType(Material.AIR, false);
+            }
+            for (var entry : match.brokenOriginal.entrySet()) {
+                String[] parts = entry.getKey().split(",");
+                Block block = match.world.getBlockAt(
+                        Integer.parseInt(parts[0]),
+                        Integer.parseInt(parts[1]),
+                        Integer.parseInt(parts[2]));
+                block.setBlockData(entry.getValue(), false);
+            }
+            for (Entity entity : match.world.getEntities()) {
+                if (entity instanceof Item
+                        || entity instanceof TNTPrimed
+                        || entity instanceof Fireball
+                        || entity instanceof org.bukkit.entity.Arrow)
+                    entity.remove();
+            }
+            if (match.def.generated()) buildGeneratedArena(match);
+            else ensureBeds(match);
+        }
+        match.placed.clear();
+        match.brokenOriginal.clear();
+        match.teamChests.clear();
+        match.enderChests.clear();
+    }
+
+    // ---- team selector / chests ----
+
+    private static final class TeamHolder implements InventoryHolder {
+        private Inventory inventory;
+        @Override public Inventory getInventory() { return inventory; }
+    }
+
+    private static final class ChestHolder implements InventoryHolder {
+        private final boolean ender;
+        private Inventory inventory;
+
+        ChestHolder(boolean ender) { this.ender = ender; }
+        @Override public Inventory getInventory() { return inventory; }
+    }
+
+    void openTeamSelector(Player player) {
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null || (match.state != State.WAITING
+                && match.state != State.COUNTDOWN))
+            return;
+        if (context.isBedrockPlayer(player)
+                && service.forms().openSimpleForm(player,
+                        MinigamesLang.plain(
+                                lang.tr("bedwars.team-title")),
+                        MinigamesLang.plain(
+                                lang.tr("bedwars.team-content")),
+                        teamButtons(match),
+                        index -> service.runOnPlayerThread(player,
+                                () -> chooseTeam(player, index))))
+            return;
+        TeamHolder holder = new TeamHolder();
+        Inventory inventory = Bukkit.createInventory(holder, 27,
+                lang.tr("bedwars.team-title"));
+        holder.inventory = inventory;
+        for (int i = 0; i < match.teams.size() && i < 27; i++) {
+            Team team = match.teams.get(i);
+            ItemStack stack = new ItemStack(team.def.wool());
+            ItemMeta meta = stack.getItemMeta();
+            if (meta != null) {
+                meta.setDisplayName(lang.tr("bedwars.team-entry",
+                        "team", teamName(team), "count",
+                        Integer.toString(team.members.size()), "max",
+                        Integer.toString(match.def.maxInTeam())));
+                stack.setItemMeta(meta);
+            }
+            inventory.setItem(i, stack);
+        }
+        player.openInventory(inventory);
+    }
+
+    private List<String> teamButtons(Match match) {
+        List<String> buttons = new ArrayList<>();
+        for (Team team : match.teams)
+            buttons.add(teamName(team) + " (" + team.members.size()
+                    + "/" + match.def.maxInTeam() + ")");
+        buttons.add(MinigamesLang.plain(lang.tr("menu.close")));
+        return buttons;
+    }
+
+    private void chooseTeam(Player player, int teamIndex) {
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null || teamIndex < 0
+                || teamIndex >= match.teams.size())
+            return;
+        if (match.state != State.WAITING
+                && match.state != State.COUNTDOWN)
+            return;
+        Member member = match.members.get(player.getUniqueId());
+        Team target = match.teams.get(teamIndex);
+        if (member.team == teamIndex) return;
+        if (target.members.size() >= match.def.maxInTeam()) {
+            player.sendMessage(lang.tr("bedwars.team-full"));
+            return;
+        }
+        match.teams.get(member.team).members.remove(member.id);
+        member.team = teamIndex;
+        target.members.add(member.id);
+        player.sendMessage(lang.tr("bedwars.your-team", "team",
+                teamName(target)));
+        refreshVisuals(player);
+    }
+
+    private void openTeamChest(Player player, Match match,
+                               Member member) {
+        Inventory inventory = match.teamChests.computeIfAbsent(
+                member.team, team -> {
+                    ChestHolder holder = new ChestHolder(false);
+                    Inventory created = Bukkit.createInventory(holder,
+                            27, lang.tr("bedwars.team-chest"));
+                    holder.inventory = created;
+                    return created;
+                });
+        player.openInventory(inventory);
+    }
+
+    private void openEnderChest(Player player, Match match) {
+        Inventory inventory = match.enderChests.computeIfAbsent(
+                player.getUniqueId(), id -> {
+                    ChestHolder holder = new ChestHolder(true);
+                    Inventory created = Bukkit.createInventory(holder,
+                            27, lang.tr("bedwars.ender-chest"));
+                    holder.inventory = created;
+                    return created;
+                });
+        player.openInventory(inventory);
+    }
+
+    // ---- listeners ----
+
+    private Member memberOf(Player player) {
+        Match match = byPlayer.get(player.getUniqueId());
+        return match == null ? null
+                : match.members.get(player.getUniqueId());
+    }
+
+    private boolean activeAlive(Player player) {
+        Match match = byPlayer.get(player.getUniqueId());
+        Member member = memberOf(player);
+        return match != null && match.state == State.RUNNING
+                && member != null && member.alive && !member.spectator
+                && member.respawnSeconds == 0;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDeath(PlayerDeathEvent event) {
+        Player victim = event.getEntity();
+        Match match = byPlayer.get(victim.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(victim.getUniqueId());
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+        if (match.state != State.RUNNING || member == null
+                || member.spectator)
+            return;
+        // Currency goes to the killer, else drops in the arena.
+        // Everything else (kit, blocks) dies with the death.
+        Player killer = resolveKiller(match, victim, member);
+        List<ItemStack> currency = new ArrayList<>();
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = victim.getInventory().getItem(slot);
+            if (stack != null && isCurrency(stack.getType()))
+                currency.add(stack.clone());
+        }
+        data.recordDeath(victim.getUniqueId());
+        boolean finalKill = MatchRules.deathOutcome(
+                match.teams.get(member.team).bedAlive)
+                == MatchRules.DeathOutcome.ELIMINATED;
+        if (killer != null) {
+            Member killerMember = match.members.get(
+                    killer.getUniqueId());
+            if (finalKill) {
+                data.recordFinalKill(killer.getUniqueId(),
+                        config.killLevelXp());
+                ContextSessionApi sessions = context.sessions();
+                if (sessions != null
+                        && config.bedwarsFinalKillRewardCents() > 0)
+                    sessions.rewardMoney(killer.getUniqueId(),
+                            config.bedwarsFinalKillRewardCents(),
+                            "bedwars-final-kill",
+                            MatchRules.bedwarsFinalKillKey(match.id,
+                                    victim.getUniqueId()));
+            } else {
+                data.recordKill(killer.getUniqueId(),
+                        config.killLevelXp());
+            }
+            for (ItemStack stack : currency)
+                add(killer, stack);
+            announce(match, finalKill ? "bedwars.final-kill"
+                            : "bedwars.kill",
+                    "player", victim.getName(), "killer",
+                    killer.getName());
+            if (killerMember != null) refreshVisuals(killer);
+        } else {
+            for (ItemStack stack : currency)
+                match.world.dropItemNaturally(victim.getLocation(),
+                        stack);
+            announce(match, finalKill ? "bedwars.final-death"
+                            : "bedwars.death",
+                    "player", victim.getName());
+        }
+        // Sword tier drops one level on death (reference rule).
+        if (member.swordTier > 0) member.swordTier--;
+        if (finalKill) {
+            member.alive = false;
+            member.spectator = true;
+            victim.sendMessage(lang.tr("bedwars.eliminated"));
+        } else {
+            member.respawnSeconds = config.bedwarsRespawnSeconds();
+            victim.sendMessage(lang.tr("bedwars.respawn-in",
+                    "seconds", Integer.toString(
+                            member.respawnSeconds)));
+        }
+        refreshVisuals(victim);
+        checkWinner(match);
+    }
+
+    private boolean isCurrency(Material material) {
+        return material == Material.IRON_INGOT
+                || material == Material.GOLD_INGOT
+                || material == Material.DIAMOND
+                || material == Material.EMERALD;
+    }
+
+    private Player resolveKiller(Match match, Player victim,
+                                 Member member) {
+        Player killer = victim.getKiller();
+        if (killer == null && member.lastAttacker != null
+                && System.currentTimeMillis() - member.lastAttackAt
+                        < 10_000)
+            killer = Bukkit.getPlayer(member.lastAttacker);
+        if (killer == null || killer.equals(victim)) return null;
+        Member killerMember = match.members.get(killer.getUniqueId());
+        return killerMember != null && killerMember.team != member.team
+                ? killer : null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (member == null) return;
+        if (match.state == State.RUNNING && member.spectator) {
+            event.setRespawnLocation(location(match.world,
+                    match.def.spectatorPoint()));
+            service.later(player, 2, () ->
+                    makeSpectator(player, match, member, true));
+        } else if (match.state == State.RUNNING) {
+            event.setRespawnLocation(location(match.world,
+                    match.teams.get(member.team).def.spawn())
+                    .add(0, 2, 0));
+            service.later(player, 2, () -> {
+                if (!player.isOnline()) return;
+                if (member.respawnSeconds > 0) {
+                    player.setGameMode(GameMode.SPECTATOR);
+                    service.clearMinigameInventory(player);
+                } else if (member.alive) {
+                    player.setGameMode(GameMode.SURVIVAL);
+                    applyKit(player, match, member);
+                }
+                refreshVisuals(player);
+            });
+        } else {
+            event.setRespawnLocation(location(match.world,
+                    match.def.waitingPoint()));
+            service.later(player, 2, () -> {
+                if (!player.isOnline()) return;
+                player.setGameMode(GameMode.ADVENTURE);
+                service.clearMinigameInventory(player);
+                giveWaitingItems(player);
+                refreshVisuals(player);
+            });
+        }
+    }
+
+    private void makeSpectator(Player player, Match match,
+                               Member member, boolean teleport) {
+        member.spectator = true;
+        member.alive = false;
+        service.clearMinigameInventory(player);
+        player.setGameMode(GameMode.SPECTATOR);
+        if (teleport)
+            player.teleport(location(match.world,
+                    match.def.spectatorPoint()));
+        refreshVisuals(player);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (member == null || member.spectator
+                || match.state != State.RUNNING
+                || member.respawnSeconds > 0) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.getCause() == EntityDamageEvent.DamageCause.VOID) {
+            event.setCancelled(true);
+            player.setHealth(0);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDamageByEntity(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim)) return;
+        Player attacker = null;
+        if (event.getDamager() instanceof Player player)
+            attacker = player;
+        else if (event.getDamager() instanceof Projectile projectile
+                && projectile.getShooter() instanceof Player player)
+            attacker = player;
+        Match victimMatch = byPlayer.get(victim.getUniqueId());
+        if (victimMatch == null && attacker != null
+                && byPlayer.containsKey(attacker.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (victimMatch == null || attacker == null) return;
+        Member victimMember = victimMatch.members.get(
+                victim.getUniqueId());
+        Member attackerMember = victimMatch.members.get(
+                attacker.getUniqueId());
+        if (attackerMember == null || attackerMember.spectator
+                || victimMember == null
+                || attackerMember.team == victimMember.team) {
+            event.setCancelled(true);
+            return;
+        }
+        victimMember.lastAttacker = attacker.getUniqueId();
+        victimMember.lastAttackAt = System.currentTimeMillis();
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        if (MinigameService.isAdmin(player)
+                && player.getGameMode() == GameMode.CREATIVE)
+            return;
+        Block block = event.getBlock();
+        if (block.getType().name().endsWith("_BED")) {
+            event.setCancelled(true);
+            breakBed(player, match, block);
+            return;
+        }
+        if (!activeAlive(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        String key = Pos.of(block).key();
+        if (match.placed.remove(key)) return; // player-placed: free
+        // Map blocks are protected (allow-map-break: false).
+        event.setCancelled(true);
+    }
+
+    private void breakBed(Player player, Match match, Block block) {
+        if (!activeAlive(player)) return;
+        Member member = match.members.get(player.getUniqueId());
+        Team owner = null;
+        double best = Double.MAX_VALUE;
+        for (Team team : match.teams) {
+            Location bed = location(match.world, team.def.bedPoint());
+            double distance = bed.distanceSquared(block.getLocation());
+            if (distance < best) {
+                best = distance;
+                owner = team;
+            }
+        }
+        if (owner == null || best > 36) return;
+        if (match.teams.get(member.team) == owner) {
+            player.sendMessage(lang.tr("bedwars.own-bed"));
+            return;
+        }
+        if (!owner.bedAlive) return;
+        owner.bedAlive = false;
+        removeBedBlocks(match, owner);
+        data.recordBedBroken(player.getUniqueId());
+        ContextSessionApi sessions = context.sessions();
+        if (sessions != null && config.bedwarsBedRewardCents() > 0)
+            sessions.rewardMoney(player.getUniqueId(),
+                    config.bedwarsBedRewardCents(), "bedwars-bed",
+                    MatchRules.bedwarsBedKey(match.id,
+                            player.getUniqueId(), owner.def.id()));
+        announce(match, "bedwars.bed-broken", "team",
+                teamName(owner), "player", player.getName());
+        refreshAllVisuals(match);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        Player player = event.getPlayer();
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        if (MinigameService.isAdmin(player)
+                && player.getGameMode() == GameMode.CREATIVE)
+            return;
+        if (!activeAlive(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        Block block = event.getBlockPlaced();
+        if (block.getY() > match.def.maxBuildY()
+                || block.getY() <= match.def.yKillHeight()
+                || tooCloseToFixture(match, block)) {
+            event.setCancelled(true);
+            player.sendMessage(lang.tr("bedwars.cannot-build"));
+            return;
+        }
+        if (block.getType() == Material.TNT) {
+            event.setCancelled(true);
+            consumeHeld(player, event.getHand());
+            TNTPrimed tnt = match.world.spawn(
+                    block.getLocation().add(0.5, 0.5, 0.5),
+                    TNTPrimed.class);
+            tnt.setFuseTicks(60);
+            tnt.setSource(player);
+            return;
+        }
+        match.placed.add(Pos.of(block).key());
+    }
+
+    private void consumeHeld(Player player,
+                             org.bukkit.inventory.EquipmentSlot hand) {
+        var inventory = player.getInventory();
+        ItemStack held = hand == org.bukkit.inventory.EquipmentSlot
+                .OFF_HAND ? inventory.getItemInOffHand()
+                : inventory.getItemInMainHand();
+        if (held.getAmount() <= 1) {
+            if (hand == org.bukkit.inventory.EquipmentSlot.OFF_HAND)
+                inventory.setItemInOffHand(null);
+            else inventory.setItemInMainHand(null);
+        } else held.setAmount(held.getAmount() - 1);
+    }
+
+    private boolean tooCloseToFixture(Match match, Block block) {
+        Location at = block.getLocation();
+        for (Team team : match.teams) {
+            for (MinigamesConfig.Point point : new MinigamesConfig
+                    .Point[] {team.def.shop(), team.def.upgrade()})
+                if (point != null && location(match.world, point)
+                        .distanceSquared(at) <= 4)
+                    return true;
+            for (var point : team.def.iron())
+                if (location(match.world, point).distanceSquared(at)
+                        <= 2)
+                    return true;
+        }
+        return false;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent event) {
+        filterExplosion(event.blockList());
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        filterExplosion(event.blockList());
+    }
+
+    /** Explosions only break player-placed blocks, never the map. */
+    private void filterExplosion(List<Block> blocks) {
+        for (Match match : matches.values()) {
+            if (match.world == null || blocks.isEmpty()
+                    || blocks.get(0).getWorld() != match.world)
+                continue;
+            blocks.removeIf(block -> {
+                String key = Pos.of(block).key();
+                if (match.placed.remove(key)) return false;
+                return true;
+            });
+            return;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (member == null) return;
+        String action = service.lobbyAction(event.getItem());
+        if (action != null && match.state != State.RUNNING) {
+            event.setCancelled(true);
+            if (action.equals("bedwars-team")) openTeamSelector(player);
+            else if (action.equals("bedwars-leave"))
+                service.leaveMatchOrSurvival(player);
+            return;
+        }
+        if (member.spectator || match.state != State.RUNNING) {
+            if (event.getClickedBlock() != null)
+                event.setCancelled(true);
+            return;
+        }
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK
+                && event.getClickedBlock() != null) {
+            Material type = event.getClickedBlock().getType();
+            if (type == Material.CHEST
+                    || type == Material.TRAPPED_CHEST) {
+                event.setCancelled(true);
+                if (activeAlive(player))
+                    openTeamChest(player, match, member);
+                return;
+            }
+            if (type == Material.ENDER_CHEST) {
+                event.setCancelled(true);
+                if (activeAlive(player))
+                    openEnderChest(player, match);
+                return;
+            }
+            if (type.name().endsWith("_BED")
+                    || type == Material.CRAFTING_TABLE
+                    || type == Material.ANVIL
+                    || type == Material.ENCHANTING_TABLE
+                    || type == Material.BREWING_STAND
+                    || type == Material.FURNACE
+                    || type == Material.BLAST_FURNACE
+                    || type == Material.SMOKER
+                    || type == Material.GRINDSTONE
+                    || type == Material.LOOM
+                    || type == Material.BARREL
+                    || type.name().endsWith("_SHULKER_BOX")) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if ((event.getAction() == Action.RIGHT_CLICK_AIR
+                || event.getAction() == Action.RIGHT_CLICK_BLOCK)
+                && event.getItem() != null
+                && event.getItem().getType() == Material.FIRE_CHARGE
+                && activeAlive(player)) {
+            event.setCancelled(true);
+            consumeHeld(player, event.getHand());
+            Fireball fireball = player.launchProjectile(Fireball.class);
+            fireball.setYield(1.5f);
+            fireball.setIsIncendiary(false);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        Player player = event.getPlayer();
+        String action = event.getRightClicked()
+                .getPersistentDataContainer().get(npcKey(),
+                        PersistentDataType.STRING);
+        if (action == null) return;
+        event.setCancelled(true);
+        if (action.equals("shop")) shop.openShop(player);
+        else if (action.equals("upgrades")) shop.openUpgrades(player);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+        if (!byPlayer.containsKey(player.getUniqueId())) return;
+        InventoryHolder holder = event.getInventory().getHolder();
+        if (holder instanceof ChestHolder
+                || holder instanceof TeamHolder)
+            return;
+        InventoryType type = event.getInventory().getType();
+        if (type != InventoryType.PLAYER
+                && type != InventoryType.CRAFTING)
+            event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (member != null && member.spectator) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.getInventory().getHolder() instanceof TeamHolder) {
+            event.setCancelled(true);
+            int slot = event.getRawSlot();
+            player.closeInventory();
+            chooseTeam(player, slot);
+            return;
+        }
+        // Permanent kit cannot be stored, moved out or duplicated.
+        ItemStack current = event.getCurrentItem();
+        ItemStack cursor = event.getCursor();
+        boolean chest = event.getInventory().getHolder()
+                instanceof ChestHolder;
+        // Any click involving permanent kit while a virtual chest
+        // is open is refused (shift-click/number-key included).
+        if (chest && (isPermanent(current) || isPermanent(cursor)))
+            event.setCancelled(true);
+        if (!chest && event.getSlotType()
+                == org.bukkit.event.inventory.InventoryType.SlotType
+                        .ARMOR)
+            event.setCancelled(true);
+        if (event.getClick().name().contains("NUMBER_KEY")
+                && isPermanent(current))
+            event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player player
+                && byPlayer.containsKey(player.getUniqueId())
+                && event.getInventory().getHolder()
+                        instanceof ChestHolder
+                && isPermanent(event.getOldCursor()))
+            event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent event) {
+        Player player = event.getPlayer();
+        if (!byPlayer.containsKey(player.getUniqueId())) return;
+        if (!activeAlive(player)
+                || isPermanent(event.getItemDrop().getItemStack()))
+            event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent event) {
+        if (event.getEntity() instanceof Player player
+                && byPlayer.containsKey(player.getUniqueId())
+                && !activeAlive(player))
+            event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        Match match = byPlayer.get(player.getUniqueId());
+        if (match == null || event.getTo() == null) return;
+        Member member = match.members.get(player.getUniqueId());
+        if (member == null) return;
+        Location to = event.getTo();
+        if (match.state == State.WAITING
+                || match.state == State.COUNTDOWN) {
+            Location waiting = location(match.world,
+                    match.def.waitingPoint());
+            if (to.getY() < waiting.getY() - 8
+                    || to.distanceSquared(waiting) > 900)
+                player.teleport(waiting);
+            return;
+        }
+        if (member.spectator) {
+            Location center = location(match.world,
+                    match.def.spectatorPoint());
+            if (to.distanceSquared(center) > 40000)
+                player.teleport(center);
+            return;
+        }
+        if (match.state == State.RUNNING && member.alive
+                && to.getY() <= match.def.yKillHeight())
+            player.setHealth(0);
+    }
+}

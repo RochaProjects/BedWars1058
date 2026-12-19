@@ -1,5 +1,6 @@
 package rocha.minigames;
 
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import rocha.aura.api.extension.ExtensionCommand;
@@ -67,8 +68,17 @@ public final class MinigamesCommand implements ExtensionCommand {
         switch (sub) {
             case "menu" -> menu.open(player);
             case "lobby", "lobby2" -> service.enterLobby(player);
+            case "bedwars", "bw" -> service.enterBedwars(player,
+                    args.size() >= 2 ? args.get(1) : null);
+            case "duelo", "duel" -> duel(player, args);
+            case "loja", "shop" -> service.bedwars().shop()
+                    .openShop(player);
+            case "melhorias", "upgrades" -> service.bedwars().shop()
+                    .openUpgrades(player);
+            case "time", "team" -> service.bedwars()
+                    .openTeamSelector(player);
             case "sair", "leave", "exit" ->
-                    service.leaveToSurvival(player);
+                    service.leaveMatchOrSurvival(player);
             case "stats", "estatisticas", "statistics" ->
                     service.sendStats(player);
             case "reconectar", "rejoin", "reconnect" ->
@@ -81,6 +91,28 @@ public final class MinigamesCommand implements ExtensionCommand {
             }
         }
         return true;
+    }
+
+    private void duel(Player player, List<String> args) {
+        if (args.size() < 2) {
+            service.enterDuel(player);
+            return;
+        }
+        String arg = args.get(1);
+        switch (arg.toLowerCase(Locale.ROOT)) {
+            case "aceitar", "accept" -> service.duel()
+                    .answerInvite(player, true);
+            case "recusar", "decline", "negar" -> service.duel()
+                    .answerInvite(player, false);
+            case "fila", "queue" -> service.ensureInside(player,
+                    () -> service.duel().joinQueue(player));
+            default -> {
+                Player target = Bukkit.getPlayerExact(arg);
+                if (target == null)
+                    player.sendMessage(lang.tr("duel.target-offline"));
+                else service.duel().challenge(player, target);
+            }
+        }
     }
 
     private boolean enterMode(Player player, String raw) {
@@ -110,6 +142,10 @@ public final class MinigamesCommand implements ExtensionCommand {
                 player.sendMessage(lang.tr("admin.reloaded"));
             }
             case "savekit", "salvarkit" -> service.adminSaveKit(player);
+            case "savekitduel", "salvarkitduelo" ->
+                    service.adminSaveDuelKit(player);
+            case "forcestart", "forcarinicio" ->
+                    service.adminForceStart(player);
             case "setlobby" -> service.adminSetLobby(player);
             case "setspawn" -> {
                 int index = parseIndex(args.size() >= 3
@@ -145,17 +181,39 @@ public final class MinigamesCommand implements ExtensionCommand {
         if (args.size() <= 1) {
             List<String> words = new ArrayList<>(pt
                     ? List.of("menu", "lobby", "macepvp", "bedwars",
+                            "duelo", "loja", "melhorias", "time",
                             "sair", "stats", "reconectar", "ajuda")
                     : List.of("menu", "lobby", "macepvp", "bedwars",
+                            "duel", "shop", "upgrades", "team",
                             "leave", "stats", "rejoin", "help"));
             if (MinigameService.isAdmin(player)) words.add("admin");
             return filter(words, last(args));
         }
         if (args.size() == 2
+                && (args.get(0).equalsIgnoreCase("duelo")
+                        || args.get(0).equalsIgnoreCase("duel"))) {
+            List<String> words = new ArrayList<>(pt
+                    ? List.of("aceitar", "recusar", "fila")
+                    : List.of("accept", "decline", "queue"));
+            for (Player online : Bukkit.getOnlinePlayers())
+                if (!online.equals(player))
+                    words.add(online.getName());
+            return filter(words, last(args));
+        }
+        if (args.size() == 2
+                && (args.get(0).equalsIgnoreCase("bedwars")
+                        || args.get(0).equalsIgnoreCase("bw"))) {
+            List<String> words = new ArrayList<>();
+            service.bedwarsArenas().forEach(def ->
+                    words.add(def.id()));
+            return filter(words, last(args));
+        }
+        if (args.size() == 2
                 && args.get(0).equalsIgnoreCase("admin")
                 && MinigameService.isAdmin(player))
-            return filter(List.of("reload", "savekit", "setlobby",
-                    "setspawn"), last(args));
+            return filter(List.of("reload", "savekit", "savekitduel",
+                    "forcestart", "setlobby", "setspawn"),
+                    last(args));
         if (args.size() == 3
                 && args.get(0).equalsIgnoreCase("admin")
                 && args.get(1).equalsIgnoreCase("setspawn")
