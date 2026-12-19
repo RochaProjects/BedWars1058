@@ -27,7 +27,22 @@ Recompensas são moeda do servidor idempotente (nunca crédito) e
 stats/nível ficam em `extensions/data/rocha-minigames/`, separados
 do survival.
 
-## Marco 3 entregue: BedWars clássico + duelo
+## Restauração do processo antigo (2.2.0)
+
+Os Marcos 2/3 inventaram plataforma/arena/mundos; a 2.2.0 restaura
+o processo antigo igual, mantendo só o novo aprovado (scoreboard
+individual e contratos do Lite): mesmo pacote de mundos do GitLab
+baixado sozinho no boot (lobby2 construído, minigames wild_01..05,
+snow_islands/solo/trios, speedway), NPCs padrão do lobby2
+semeados criar-se-ausente com skin/modelo/holograma antigos e
+destino real por NPC, defaults antigos semeados sem sobrescrever
+edição do dono (preço customizado importado), kits Mace/NoDebuff/
+Axe antigos no FFA e no duelo (wild_04/05), menu/itens/valores
+antigos. Mundo do dono nunca é sobrescrito; plataforma inventada
+dos Marcos só é substituída com prova + backup + relatório.
+Detalhe e divergências em `../PARIDADE-BEDWARS-LITE.md`.
+
+## Marco 3 entregue: BedWars clássico + duelo (histórico)
 
 - **BedWars clássico jogável**: arenas detectadas no formato da
   master (`Arenas/*.yml` + mundo existente, reaproveitadas sem
@@ -57,8 +72,8 @@ do survival.
   o config da extensão), cópia em
   `extensions/data/rocha-minigames/backups/legacy-before-marco3/`
   e relatório em `migration-report.txt` dizendo o que migrou e o
-  que não migrou (preços customizados do `shop.yml` antigo não são
-  importados; a loja usa o catálogo padrão documentado). Originais
+  que não migrou. (Na 2.2.0 o preço customizado do `shop.yml`
+  antigo passou a ser lido/importado.) Originais
   e mundos nunca são alterados ou apagados. Stats/nível antigos
   seguem importados read-only do SQLite quando o driver é
   alcançável (Marco 2).
@@ -77,7 +92,7 @@ do survival.
 
 ## Publicação
 
-Publicada no GitLab (`auraessentials/rocha-minigames-2.1.0.jar` +
+Publicada no GitLab (`auraessentials/rocha-minigames-2.2.0.jar` +
 manifesto `.versions.json`, chave `bedwarsandminigames_extension`).
 O Lite instala/atualiza sozinho antes de carregar (política
 install-if-missing, desligável em `extensions.yml`) e remove o jar
@@ -94,22 +109,20 @@ Maven (Gradle do Lite não roda neste ambiente; espelho Maven):
 
 Compila a API do Lite do checkout irmão `../AuraEssentials_Lite`
 (compile-only; o host fornece em runtime) e empacota
-`target/rocha-minigames-2.1.0.jar` com testes. Sem o checkout
+`target/rocha-minigames-2.2.0.jar` com testes. Sem o checkout
 irmão, `AURA_API_JAR=/caminho/AuraEssentials-lite-1.0.0.jar`.
 
 ## Pendências honestas
 
-- Não portado do motor da master nesta passada: party, quick-buy
+- Não portado do motor da master: party, quick-buy
   personalizável, cosméticos, eventos especiais (dragão etc.),
-  itens especiais (silverfish/golem/torre/ponte de ovo), demais
-  modos FFA (NoDebuff/AxePvP) e setup de arena por comando
-  (arena nova entra pelo formato `Arenas/*.yml` + mundo, ou a
-  padrão gerada). O clássico entregue é o ciclo completo de
-  partida; esses extras são o restante do plano.
+  itens especiais (silverfish/golem/torre/ponte de ovo), voto de
+  combate e setup de arena por comando (arena nova entra pelo
+  formato `Arenas/*.yml` + mundo real). NoDebuff/AxePvP voltaram
+  na 2.2.0, no FFA e como kit de duelo.
 - Prova em servidor/cliente real pendente: boot só com o slim
-  baixando a extensão 2.1.0, partida clássica e duelo completos
-  Java+Bedrock, tab/nametag/sidebar/barra visual nos dois
-  clientes, cama/respawn/eliminação/espectador, rejoin,
-  desconectar e restart conferindo item/XP total/ender do
-  survival um a um.
-- NPCs do lobby2 continuam os do servidor/Lite.
+  baixando a extensão 2.2.0 e o pacote de mundos, NPCs do lobby2
+  clicáveis Java+Bedrock, partida clássica e duelo completos,
+  tab/nametag/sidebar/barra visual nos dois clientes,
+  cama/respawn/eliminação/espectador, rejoin, desconectar e
+  restart conferindo item/XP total/ender do survival um a um.

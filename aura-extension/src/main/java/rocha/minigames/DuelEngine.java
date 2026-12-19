@@ -52,24 +52,24 @@ import java.util.UUID;
  * that pairs two waiting players, its own kit, countdown, win/lose
  * and draw on the time limit. Leaving or disconnecting resolves the
  * duel for the opponent; the host session restores the exact
- * survival profile either way. Legacy duel arenas (wild_04/wild_05
- * in the FFA world) are reused when present, otherwise a generated
- * arena in the duel world is built, so no manual setup is needed.
+ * survival profile either way. Arenas are the old wild_04/wild_05
+ * in the minigames world (shared spawn + mirrored spawn, kit of
+ * the chosen mode, as in the old profile); there is no generated
+ * arena and no invented duel world. Without the real world/kit
+ * the duel is unavailable PT/EN, never faked.
  */
 final class DuelEngine implements Listener {
     static final String MODE_ID = "duel";
 
     private record Arena(String id, String worldName,
-                         MinigamesConfig.Point spawnA,
-                         MinigamesConfig.Point spawnB,
-                         MinigamesConfig.Bounds bounds,
-                         boolean generated) {}
+                         MinigamesConfig.FfaArena wild) {}
 
     private static final class Duel {
         final String id;
         final Arena arena;
         final UUID a;
         final UUID b;
+        final String kitMode;
         String nameA = "?";
         String nameB = "?";
         int countdown;
@@ -78,11 +78,13 @@ final class DuelEngine implements Listener {
         boolean running;
         boolean finished;
 
-        Duel(String id, Arena arena, UUID a, UUID b) {
+        Duel(String id, Arena arena, UUID a, UUID b,
+             String kitMode) {
             this.id = id;
             this.arena = arena;
             this.a = a;
             this.b = b;
+            this.kitMode = kitMode;
         }
 
         UUID opponent(UUID id) {
@@ -104,6 +106,7 @@ final class DuelEngine implements Listener {
     private final Map<UUID, Duel> byPlayer = new HashMap<>();
     private final List<Duel> duels = new ArrayList<>();
     private final List<UUID> queue = new ArrayList<>();
+    private final Map<UUID, String> queueKit = new HashMap<>();
     private List<Arena> arenas = List.of();
     private Object tickTask;
     private int duelCounter;
@@ -140,102 +143,47 @@ final class DuelEngine implements Listener {
         duels.clear();
         byPlayer.clear();
         queue.clear();
+        queueKit.clear();
     }
 
     /**
-     * Generated arena always exists; legacy duel arenas join when
-     * their world and center are really there (config migrated in
-     * Marco 2/3), never as a fake teleport into the void.
+     * Real duel arenas only: wild_04/wild_05 (or the owner's
+     * duel.arenas) in the minigames world, which must exist on
+     * disk. Nothing is created or built here.
      */
     void ensureArenas() {
         List<Arena> found = new ArrayList<>();
-        World duelWorld = service.ensureWorldRaw(config.duelWorld());
-        if (duelWorld != null) {
-            buildGeneratedArena(duelWorld);
-            found.add(new Arena("default", config.duelWorld(),
-                    new MinigamesConfig.Point(-8.5, 65, 0.5, -90, 0),
-                    new MinigamesConfig.Point(8.5, 65, 0.5, 90, 0),
-                    new MinigamesConfig.Bounds(-13, 60, -13, 13, 90,
-                            13),
-                    true));
-        }
-        for (String arenaId : config.legacyDuelArenaIds()) {
-            Arena legacy = legacyArena(arenaId);
-            if (legacy != null) found.add(legacy);
-        }
-        arenas = List.copyOf(found);
-    }
-
-    private Arena legacyArena(String arenaId) {
-        for (File folder : config.legacyRochaFolders()) {
-            File file = new File(folder, "config.yml");
-            if (!file.isFile()) continue;
-            YamlConfiguration legacy =
-                    YamlConfiguration.loadConfiguration(file);
-            String base = "arenas." + arenaId;
-            List<?> center = legacy.getList(base + ".center");
-            List<?> min = legacy.getList(base + ".min");
-            List<?> max = legacy.getList(base + ".max");
-            List<?> spawns = legacy.getList("shared-spawns");
-            if (center == null || center.size() < 3 || spawns == null
-                    || spawns.size() < 2
-                    || !config.worldFolderExists(config.arenaWorld()))
-                return null;
-            double cx = MinigamesConfig.number(center.get(0));
-            double cy = MinigamesConfig.number(center.get(1));
-            double cz = MinigamesConfig.number(center.get(2));
-            MinigamesConfig.Point a = offsetPoint(cx, cy, cz,
-                    spawns.get(0));
-            MinigamesConfig.Point b = offsetPoint(cx, cy, cz,
-                    spawns.get(spawns.size() / 2));
-            if (a == null || b == null) return null;
-            MinigamesConfig.Bounds bounds = null;
-            if (min != null && max != null && min.size() >= 3
-                    && max.size() >= 3)
-                bounds = new MinigamesConfig.Bounds(
-                        (int) MinigamesConfig.number(min.get(0)),
-                        (int) MinigamesConfig.number(min.get(1)),
-                        (int) MinigamesConfig.number(min.get(2)),
-                        (int) MinigamesConfig.number(max.get(0)),
-                        (int) MinigamesConfig.number(max.get(1)),
-                        (int) MinigamesConfig.number(max.get(2)));
-            service.ensureWorldRaw(config.arenaWorld());
-            return new Arena(arenaId, config.arenaWorld(), a, b,
-                    bounds, false);
-        }
-        return null;
-    }
-
-    private MinigamesConfig.Point offsetPoint(double cx, double cy,
-                                              double cz, Object raw) {
-        if (!(raw instanceof List<?> offset) || offset.size() < 3)
-            return null;
-        double x = cx + MinigamesConfig.number(offset.get(0)) + 0.5;
-        double y = cy + MinigamesConfig.number(offset.get(1));
-        double z = cz + MinigamesConfig.number(offset.get(2)) + 0.5;
-        float yaw = (float) Math.toDegrees(
-                Math.atan2(-(cx - x), cz - z));
-        return new MinigamesConfig.Point(x, y, z, yaw, 0);
-    }
-
-    private void buildGeneratedArena(World world) {
-        int y = 64;
-        for (int x = -12; x <= 12; x++)
-            for (int z = -12; z <= 12; z++) {
-                Block floor = world.getBlockAt(x, y, z);
-                if (floor.getType() == Material.AIR)
-                    floor.setType(Math.abs(x) == 12
-                                    || Math.abs(z) == 12
-                                    ? Material.STONE_BRICKS
-                                    : Material.SMOOTH_STONE, false);
-                if (Math.abs(x) == 12 || Math.abs(z) == 12)
-                    for (int wall = 1; wall <= 3; wall++) {
-                        Block block = world.getBlockAt(x, y + wall, z);
-                        if (block.getType() == Material.AIR)
-                            block.setType(Material.GLASS, false);
-                    }
+        if (config.worldFolderExists(config.arenaWorld())
+                && !config.sharedSpawns().isEmpty())
+            for (String arenaId : config.duelArenaIds()) {
+                var wild = config.ffaArena(arenaId);
+                if (wild != null)
+                    found.add(new Arena(arenaId,
+                            config.arenaWorld(), wild));
             }
-        world.setSpawnLocation(0, y + 1, 0);
+        arenas = List.copyOf(found);
+        if (!arenas.isEmpty())
+            service.ensureWorld(config.arenaWorld());
+    }
+
+    boolean available(String kitMode) {
+        ensureArenas();
+        return !arenas.isEmpty() && kitAvailable(kitMode);
+    }
+
+    private boolean kitAvailable(String kitMode) {
+        return service.hasKit("duel") || service.hasKit(kitMode);
+    }
+
+    static String normalizeKit(String raw) {
+        if (raw == null || raw.isBlank()) return "mace_pvp";
+        return switch (raw.trim().toLowerCase(java.util.Locale.ROOT)
+                .replace("-", "_")) {
+            case "mace", "macepvp", "mace_pvp" -> "mace_pvp";
+            case "nodebuff", "no_debuff" -> "nodebuff";
+            case "axe", "axepvp", "axe_pvp" -> "axe_pvp";
+            default -> raw.trim().toLowerCase(java.util.Locale.ROOT);
+        };
     }
 
     boolean inDuel(Player player) {
@@ -246,9 +194,26 @@ final class DuelEngine implements Listener {
         return byPlayer.size() + queue.size();
     }
 
+    int queueCount(String kitMode) {
+        int count = 0;
+        for (String kit : queueKit.values())
+            if (normalizeKit(kitMode).equals(kit)) count++;
+        return count;
+    }
+
     // ---- invite / queue ----
 
     void challenge(Player challenger, Player target) {
+        challenge(challenger, target, "mace_pvp");
+    }
+
+    void challenge(Player challenger, Player target,
+                   String kitModeRaw) {
+        String kitMode = normalizeKit(kitModeRaw);
+        if (!available(kitMode)) {
+            challenger.sendMessage(lang.tr("duel.arena-unavailable"));
+            return;
+        }
         if (target == null || !target.isOnline()) {
             challenger.sendMessage(lang.tr("duel.target-offline"));
             return;
@@ -269,7 +234,7 @@ final class DuelEngine implements Listener {
         long now = System.currentTimeMillis();
         if (!invites.send(challenger.getUniqueId(),
                 target.getUniqueId(), now,
-                config.duelInviteExpireSeconds() * 1000L)) {
+                config.duelInviteExpireSeconds() * 1000L, kitMode)) {
             challenger.sendMessage(lang.tr("duel.invite-pending",
                     "player", target.getName()));
             return;
@@ -299,7 +264,7 @@ final class DuelEngine implements Listener {
     private boolean eligible(Player player) {
         return !inDuel(player) && !service.inBedwarsMatch(player)
                 && service.placeOf(player)
-                        != MinigameService.Place.MACE;
+                        != MinigameService.Place.FFA;
     }
 
     private void openInviteScreen(Player target, Player challenger) {
@@ -352,6 +317,7 @@ final class DuelEngine implements Listener {
     private static final class SelectorHolder
             implements InventoryHolder {
         private Inventory inventory;
+        private String kitMode = "mace_pvp";
         private final List<UUID> targets = new ArrayList<>();
         @Override public Inventory getInventory() { return inventory; }
     }
@@ -404,32 +370,67 @@ final class DuelEngine implements Listener {
                     "player", target.getName()));
             return;
         }
-        startDuel(challenger, target);
+        startDuel(challenger, target,
+                invite.kitMode() == null ? "mace_pvp"
+                        : invite.kitMode());
     }
 
     void joinQueue(Player player) {
+        joinQueue(player, "mace_pvp");
+    }
+
+    void joinQueue(Player player, String kitModeRaw) {
+        String kitMode = normalizeKit(kitModeRaw);
+        if (!available(kitMode)) {
+            player.sendMessage(lang.tr("duel.arena-unavailable"));
+            return;
+        }
         if (!eligible(player)) {
             player.sendMessage(lang.tr("duel.busy-self"));
             return;
         }
-        if (queue.contains(player.getUniqueId())) {
+        if (queue.contains(player.getUniqueId())
+                && kitMode.equals(queueKit.get(
+                        player.getUniqueId()))) {
             queue.remove(player.getUniqueId());
+            queueKit.remove(player.getUniqueId());
             player.sendMessage(lang.tr("duel.queue-left"));
             return;
         }
-        queue.add(player.getUniqueId());
+        if (!queue.contains(player.getUniqueId()))
+            queue.add(player.getUniqueId());
+        queueKit.put(player.getUniqueId(), kitMode);
         player.sendMessage(lang.tr("duel.queue-joined"));
         tryPairQueue();
     }
 
     private void tryPairQueue() {
-        queue.removeIf(id -> Bukkit.getPlayer(id) == null);
-        while (queue.size() >= 2 && freeArena() != null) {
-            Player a = Bukkit.getPlayer(queue.remove(0));
-            Player b = Bukkit.getPlayer(queue.remove(0));
-            if (a == null || b == null) continue;
-            if (!eligible(a) || !eligible(b)) continue;
-            startDuel(a, b);
+        queue.removeIf(id -> {
+            boolean offline = Bukkit.getPlayer(id) == null;
+            if (offline) queueKit.remove(id);
+            return offline;
+        });
+        boolean paired = true;
+        while (paired && freeArena() != null) {
+            paired = false;
+            for (int i = 0; i < queue.size() && !paired; i++)
+                for (int j = i + 1; j < queue.size(); j++) {
+                    String kit = queueKit.get(queue.get(i));
+                    if (kit == null || !kit.equals(
+                            queueKit.get(queue.get(j)))) continue;
+                    Player a = Bukkit.getPlayer(queue.get(i));
+                    Player b = Bukkit.getPlayer(queue.get(j));
+                    queue.remove(j);
+                    queue.remove(i);
+                    if (a == null || b == null) { paired = true; break; }
+                    if (!eligible(a) || !eligible(b)) {
+                        paired = true;
+                        break;
+                    }
+                    startDuel(a, b, kit);
+                    paired = true;
+                    break;
+                }
         }
     }
 
@@ -447,6 +448,15 @@ final class DuelEngine implements Listener {
 
     /** Player selector for the menu (Java chest / Bedrock form). */
     void openSelector(Player player) {
+        openSelector(player, "mace_pvp");
+    }
+
+    void openSelector(Player player, String kitModeRaw) {
+        String kitMode = normalizeKit(kitModeRaw);
+        if (!available(kitMode)) {
+            player.sendMessage(lang.tr("duel.arena-unavailable"));
+            return;
+        }
         List<Player> targets = new ArrayList<>();
         for (Player online : Bukkit.getOnlinePlayers())
             if (!online.equals(player) && eligible(online))
@@ -461,15 +471,18 @@ final class DuelEngine implements Listener {
                     MinigamesLang.plain(lang.tr("duel.content")),
                     buttons, index -> service.runOnPlayerThread(player,
                             () -> {
-                                if (index == 0) joinQueue(player);
+                                if (index == 0)
+                                    joinQueue(player, kitMode);
                                 else if (index >= 1
                                         && index <= targets.size())
                                     challenge(player,
-                                            targets.get(index - 1));
+                                            targets.get(index - 1),
+                                            kitMode);
                             })))
                 return;
         }
         SelectorHolder holder = new SelectorHolder();
+        holder.kitMode = kitMode;
         Inventory inventory = Bukkit.createInventory(holder, 54,
                 lang.tr("duel.title"));
         holder.inventory = inventory;
@@ -488,17 +501,17 @@ final class DuelEngine implements Listener {
 
     // ---- duel flow ----
 
-    private void startDuel(Player a, Player b) {
+    private void startDuel(Player a, Player b, String kitMode) {
         ensureArenas();
         Arena arena = freeArena();
-        if (arena == null) {
-            a.sendMessage(lang.tr("duel.arena-busy"));
-            b.sendMessage(lang.tr("duel.arena-busy"));
+        if (arena == null || !kitAvailable(kitMode)) {
+            a.sendMessage(lang.tr("duel.arena-unavailable"));
+            b.sendMessage(lang.tr("duel.arena-unavailable"));
             return;
         }
         Duel duel = new Duel(arena.id() + "-"
                 + System.currentTimeMillis() + "-" + (++duelCounter),
-                arena, a.getUniqueId(), b.getUniqueId());
+                arena, a.getUniqueId(), b.getUniqueId(), kitMode);
         duel.nameA = a.getName();
         duel.nameB = b.getName();
         duel.countdown = config.duelCountdownSeconds();
@@ -509,29 +522,35 @@ final class DuelEngine implements Listener {
         byPlayer.put(duel.b, duel);
         queue.remove(duel.a);
         queue.remove(duel.b);
+        queueKit.remove(duel.a);
+        queueKit.remove(duel.b);
         invites.dropInvolving(duel.a);
         invites.dropInvolving(duel.b);
-        prepare(a, duel, arena.spawnA());
-        prepare(b, duel, arena.spawnB());
+        prepare(a, duel, true);
+        prepare(b, duel, false);
     }
 
-    private void prepare(Player player, Duel duel,
-                         MinigamesConfig.Point spawn) {
+    private void prepare(Player player, Duel duel, boolean sideA) {
         service.ensureInside(player, () -> {
             if (duel.finished || !player.isOnline()) return;
-            World world = service.ensureWorldRaw(duel.arena.worldName());
-            if (world == null) {
-                finish(duel, null, "duel.arena-busy");
+            World world = service.ensureWorld(duel.arena.worldName());
+            if (world == null || config.sharedSpawns().isEmpty()) {
+                finish(duel, null, "duel.arena-unavailable");
                 return;
             }
+            // Old duel: shared spawn for A, mirrored spawn for B.
+            Location base = service.sharedSpawn(world,
+                    duel.arena.wild(), config.sharedSpawns().get(0));
+            Location spawn = sideA ? base
+                    : service.mirroredSpawn(world, duel.arena.wild(),
+                            base);
             service.setPlace(player, MinigameService.Place.DUEL);
             service.changeMode(player, MODE_ID);
             service.clearMinigameInventory(player);
             service.heal(player);
             player.setGameMode(GameMode.SURVIVAL);
-            player.teleport(new Location(world, spawn.x(), spawn.y(),
-                    spawn.z(), spawn.yaw(), spawn.pitch()));
-            applyKit(player);
+            player.teleport(spawn);
+            applyKit(player, duel.kitMode);
             refreshVisuals(player, duel);
             player.sendMessage(lang.tr("duel.starting", "player",
                     opponentName(player, duel), "seconds",
@@ -544,72 +563,16 @@ final class DuelEngine implements Listener {
                 ? duel.nameB : duel.nameA;
     }
 
-    private void applyKit(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        if (applySavedKit(player)) return;
-        inventory.setHelmet(armor(Material.IRON_HELMET));
-        inventory.setChestplate(armor(Material.IRON_CHESTPLATE));
-        inventory.setLeggings(armor(Material.IRON_LEGGINGS));
-        inventory.setBoots(armor(Material.IRON_BOOTS));
-        ItemStack sword = new ItemStack(Material.IRON_SWORD);
-        sword.addEnchantment(Enchantment.SHARPNESS, 1);
-        inventory.setItem(0, sword);
-        inventory.setItem(1, new ItemStack(Material.GOLDEN_APPLE, 4));
-        inventory.setItem(2, new ItemStack(Material.COOKED_BEEF, 8));
-        inventory.setItemInOffHand(new ItemStack(Material.SHIELD));
-    }
-
-    private ItemStack armor(Material material) {
-        ItemStack stack = new ItemStack(material);
-        stack.addEnchantment(Enchantment.PROTECTION, 1);
-        return stack;
-    }
-
-    private boolean applySavedKit(Player player) {
-        File file = config.kitFile();
-        if (!file.isFile()) return false;
-        YamlConfiguration kits = YamlConfiguration.loadConfiguration(file);
-        List<?> contents = kits.getList("kits." + MODE_ID + ".contents");
-        if (contents == null || contents.isEmpty()) return false;
-        PlayerInventory inventory = player.getInventory();
-        ItemStack[] items = new ItemStack[inventory.getContents()
-                .length];
-        for (int i = 0; i < Math.min(items.length, contents.size()); i++)
-            if (contents.get(i) instanceof ItemStack stack)
-                items[i] = stack.clone();
-        inventory.setContents(items);
-        List<?> armor = kits.getList("kits." + MODE_ID + ".armor");
-        if (armor != null) {
-            ItemStack[] pieces = new ItemStack[4];
-            for (int i = 0; i < Math.min(4, armor.size()); i++)
-                if (armor.get(i) instanceof ItemStack stack)
-                    pieces[i] = stack.clone();
-            inventory.setArmorContents(pieces);
-        }
-        ItemStack offhand = kits.getItemStack(
-                "kits." + MODE_ID + ".offhand");
-        inventory.setItemInOffHand(
-                offhand == null ? null : offhand.clone());
-        return true;
-    }
-
-    void adminSaveKit(Player player) {
-        File file = new File(context.dataFolder(), "kits.yml");
-        YamlConfiguration kits = YamlConfiguration.loadConfiguration(file);
-        String base = "kits." + MODE_ID;
-        kits.set(base + ".contents", java.util.Arrays.asList(
-                player.getInventory().getContents()));
-        kits.set(base + ".armor", java.util.Arrays.asList(
-                player.getInventory().getArmorContents()));
-        kits.set(base + ".offhand",
-                player.getInventory().getItemInOffHand());
-        try {
-            context.dataFolder().mkdirs();
-            kits.save(file);
-            player.sendMessage(lang.tr("admin.duel-kit-saved"));
-        } catch (Exception ex) {
-            player.sendMessage(lang.tr("lobby.unavailable"));
-        }
+    /**
+     * Kit of the chosen mode (old kits.yml), as the old duel did.
+     * An owner-saved kits.duel from the Marcos still wins when it
+     * exists; no invented fallback kit is given.
+     */
+    private void applyKit(Player player, String kitMode) {
+        if (service.hasKit("duel")
+                && service.applySavedKit(player, "duel"))
+            return;
+        service.applySavedKit(player, kitMode);
     }
 
     private void tick() {
@@ -713,10 +676,12 @@ final class DuelEngine implements Listener {
     /** Voluntary leave / survival exit forfeits to the opponent. */
     void leaveQueue(Player player) {
         queue.remove(player.getUniqueId());
+        queueKit.remove(player.getUniqueId());
     }
 
     void leave(Player player, boolean toLobby) {
         queue.remove(player.getUniqueId());
+        queueKit.remove(player.getUniqueId());
         invites.dropInvolving(player.getUniqueId());
         Duel duel = byPlayer.get(player.getUniqueId());
         if (duel == null) return;
@@ -729,6 +694,7 @@ final class DuelEngine implements Listener {
 
     void onQuit(Player player) {
         queue.remove(player.getUniqueId());
+        queueKit.remove(player.getUniqueId());
         for (var invite : invites.dropInvolving(player.getUniqueId())) {
             UUID otherId = invite.challenger()
                     .equals(player.getUniqueId())
@@ -804,11 +770,13 @@ final class DuelEngine implements Listener {
         Duel duel = byPlayer.get(player.getUniqueId());
         if (duel == null) return;
         World world = Bukkit.getWorld(duel.arena.worldName());
-        if (world != null) {
-            var spawn = player.getUniqueId().equals(duel.a)
-                    ? duel.arena.spawnA() : duel.arena.spawnB();
-            event.setRespawnLocation(new Location(world, spawn.x(),
-                    spawn.y(), spawn.z(), spawn.yaw(), spawn.pitch()));
+        if (world != null && !config.sharedSpawns().isEmpty()) {
+            Location base = service.sharedSpawn(world,
+                    duel.arena.wild(), config.sharedSpawns().get(0));
+            event.setRespawnLocation(
+                    player.getUniqueId().equals(duel.a) ? base
+                            : service.mirroredSpawn(world,
+                                    duel.arena.wild(), base));
         }
         service.later(player, 2, () -> {
             if (player.isOnline() && !duel.finished) {
@@ -869,12 +837,10 @@ final class DuelEngine implements Listener {
                         to.getPitch()));
             return;
         }
-        var bounds = duel.arena.bounds();
+        var bounds = duel.arena.wild().bounds();
         Location to = event.getTo();
         if (bounds != null && !bounds.contains(to.getX(), to.getY(),
                 to.getZ()))
-            player.setHealth(0);
-        else if (duel.arena.generated() && to.getY() < 40)
             player.setHealth(0);
     }
 
@@ -926,14 +892,15 @@ final class DuelEngine implements Listener {
             int slot = event.getRawSlot();
             player.closeInventory();
             if (slot == 0) {
-                joinQueue(player);
+                joinQueue(player, holder.kitMode);
                 return;
             }
             int index = slot - 9;
             if (index >= 0 && index < holder.targets.size()) {
                 Player target = Bukkit.getPlayer(
                         holder.targets.get(index));
-                if (target != null) challenge(player, target);
+                if (target != null)
+                    challenge(player, target, holder.kitMode);
                 else player.sendMessage(
                         lang.tr("duel.target-offline"));
             }

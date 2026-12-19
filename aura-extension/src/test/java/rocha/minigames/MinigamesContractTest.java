@@ -36,7 +36,7 @@ class MinigamesContractTest {
         assertEquals("rocha-minigames", props.getProperty("id"));
         assertEquals("rocha.minigames.RochaMinigamesExtension",
                 props.getProperty("main"));
-        assertEquals("2.1.0", props.getProperty("version"));
+        assertEquals("2.2.0", props.getProperty("version"));
         assertNotNull(Class.forName(props.getProperty("main")));
         // One format only: no standalone plugin load path in the jar.
         assertNull(getClass().getClassLoader()
@@ -81,11 +81,14 @@ class MinigamesContractTest {
 
     @Test
     void levelCurveNeverLosesXp() {
-        assertEquals(100, PlayerDataStore.nextLevelCost(1));
-        int[] leveled = PlayerDataStore.applyLevelXp(1, 90, 25);
+        // Old levels.yml rankup costs.
+        assertEquals(1000, PlayerDataStore.nextLevelCost(1));
+        assertEquals(2000, PlayerDataStore.nextLevelCost(2));
+        assertEquals(5000, PlayerDataStore.nextLevelCost(9));
+        int[] leveled = PlayerDataStore.applyLevelXp(1, 990, 25);
         assertEquals(2, leveled[0]);
         assertEquals(15, leveled[1]);
-        int[] multi = PlayerDataStore.applyLevelXp(1, 0, 1000);
+        int[] multi = PlayerDataStore.applyLevelXp(1, 0, 10000);
         assertTrue(multi[0] > 2);
         assertTrue(multi[1] >= 0
                 && multi[1] < PlayerDataStore.nextLevelCost(multi[0]));

@@ -14,36 +14,22 @@ import org.bukkit.inventory.meta.ItemMeta;
 import rocha.aura.api.extension.ExtensionContext;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Mode selector with Java/Bedrock parity: same options, same order,
- * same actions. Java gets a ChestGUI; Bedrock gets a SimpleForm when
- * Floodgate is on this backend and the same ChestGUI otherwise
- * (Geyser renders it). Card text stays short (title + up to 2 lore
- * lines of real data, never raw ids).
+ * Old Rocha menu structure, restored: main (BedWars / Duelo 1v1 /
+ * FFA / Sair), BedWars (Solo / Duplas / Trios / Mapas / Voltar /
+ * Sair), FFA modes and duel modes, same slots and icons as the old
+ * profile. Java chest and Bedrock form share order and actions;
+ * lore is short with real counts (maps/queue/playing), never raw
+ * ids or invented numbers.
  */
 public final class MinigamesMenu implements Listener {
-    enum Action { MACE, BEDWARS, DUEL, LOBBY, LEAVE, STATS, CLOSE }
 
-    private record Entry(Action action, Material icon, String titleKey,
-                         String loreKey) {}
-
-    private static final List<Entry> ENTRIES = List.of(
-            new Entry(Action.MACE, Material.MACE, "menu.mace",
-                    "menu.mace-lore"),
-            new Entry(Action.BEDWARS, Material.RED_BED, "menu.bedwars",
-                    "menu.bedwars-lore"),
-            new Entry(Action.DUEL, Material.IRON_SWORD, "menu.duel",
-                    "menu.duel-lore"),
-            new Entry(Action.LOBBY, Material.COMPASS, "menu.lobby",
-                    "menu.lobby-lore"),
-            new Entry(Action.STATS, Material.PLAYER_HEAD, "menu.stats",
-                    "menu.stats-lore"),
-            new Entry(Action.LEAVE, Material.OAK_DOOR, "menu.leave",
-                    "menu.leave-lore"));
-
-    private static final int[] SLOTS = {10, 12, 14, 16, 21, 23};
+    private record Entry(int slot, Material icon, String title,
+                         List<String> lore, String action) {}
 
     private final ExtensionContext context;
     private final MinigamesLang lang;
@@ -60,64 +46,191 @@ public final class MinigamesMenu implements Listener {
 
     private static final class Holder implements InventoryHolder {
         private Inventory inventory;
+        private final Map<Integer, String> actions =
+                new LinkedHashMap<>();
         @Override public Inventory getInventory() { return inventory; }
     }
 
+    // ---- screens (old slots/icons) ----
+
     public void open(Player player) {
-        if (context.isBedrockPlayer(player) && openForm(player)) return;
-        openChest(player);
+        List<Entry> entries = List.of(
+                new Entry(11, Material.RED_BED,
+                        lang.tr("menu.bedwars"),
+                        lore("menu.bedwars-lore", "players",
+                                service.bedwarsPlayerCount()),
+                        "bedwars"),
+                new Entry(13, Material.DIAMOND_SWORD,
+                        lang.tr("menu.duel"),
+                        lore("menu.duel-lore", "players",
+                                service.duelPlayerCount()),
+                        "duel"),
+                new Entry(15, Material.IRON_SWORD,
+                        lang.tr("menu.ffa"),
+                        lore("menu.ffa-lore", "players",
+                                ffaPlayers()),
+                        "ffa"),
+                new Entry(22, Material.OAK_DOOR,
+                        lang.tr("menu.leave"),
+                        lore("menu.leave-lore"), "leave"));
+        show(player, "menu.title", "menu.content", entries);
     }
 
-    private String[] tokens(Player player) {
-        var stats = service.stats(player.getUniqueId());
-        return new String[] {
-                "level", Integer.toString(stats.level()),
-                "kills", Integer.toString(stats.kills()),
-                "deaths", Integer.toString(stats.deaths()),
-                "players", Integer.toString(service.macePlayerCount()),
-                "bedwarsplayers", Integer.toString(
-                        service.bedwarsPlayerCount()),
-                "duelplayers", Integer.toString(
-                        service.duelPlayerCount())};
+    public void openBedwars(Player player) {
+        List<Entry> entries = new ArrayList<>();
+        entries.add(groupEntry(10, "solo", "menu.solo"));
+        entries.add(groupEntry(13, "doubles", "menu.duplas"));
+        entries.add(groupEntry(16, "trios", "menu.trios"));
+        entries.add(new Entry(22, Material.OAK_SIGN,
+                lang.tr("menu.maps"), lore("menu.maps-lore"), "maps"));
+        entries.add(new Entry(18, Material.ARROW,
+                lang.tr("menu.back"), List.of(), "main"));
+        entries.add(new Entry(26, Material.OAK_DOOR,
+                lang.tr("menu.leave"), List.of(), "leave"));
+        show(player, "menu.bedwars-title", "menu.bedwars-content",
+                entries);
     }
 
-    private boolean openForm(Player player) {
-        String[] tokens = tokens(player);
-        List<String> buttons = new ArrayList<>();
-        for (Entry entry : ENTRIES)
-            buttons.add(MinigamesLang.plain(
-                    lang.tr(entry.titleKey(), tokens)));
-        buttons.add(MinigamesLang.plain(lang.tr("menu.close")));
-        return forms.openSimpleForm(player,
-                MinigamesLang.plain(lang.tr("menu.title")),
-                MinigamesLang.plain(lang.tr("menu.content", tokens)),
-                buttons, index -> runOnPlayerThread(player, () -> {
-                    if (index >= 0 && index < ENTRIES.size())
-                        act(player, ENTRIES.get(index).action());
-                }));
+    private Entry groupEntry(int slot, String group, String titleKey) {
+        return new Entry(slot, Material.RED_BED, lang.tr(titleKey),
+                lore("menu.group-lore",
+                        "maps", Integer.toString(
+                                service.bedwarsGroupMaps(group)),
+                        "players", Integer.toString(
+                                service.bedwarsGroupPlayers(group))),
+                "bw:" + group);
     }
 
-    private void openChest(Player player) {
-        String[] tokens = tokens(player);
+    private void openMaps(Player player) {
+        List<Entry> entries = new ArrayList<>();
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22,
+                23, 24, 25};
+        int i = 0;
+        for (ArenaDef def : service.bedwarsArenas()) {
+            if (i >= slots.length) break;
+            entries.add(new Entry(slots[i++], Material.RED_BED,
+                    def.displayName(),
+                    lore("menu.map-lore",
+                            "group", groupLabel(def.group()),
+                            "players", Integer.toString(
+                                    service.bedwars()
+                                            .arenaPlayerCount(def.id()))),
+                    "bwmap:" + def.id()));
+        }
+        if (entries.isEmpty())
+            entries.add(new Entry(13, Material.BARRIER,
+                    lang.tr("bedwars.arena-unavailable"),
+                    List.of(), "bedwars"));
+        entries.add(new Entry(18, Material.ARROW,
+                lang.tr("menu.back"), List.of(), "bedwars"));
+        entries.add(new Entry(26, Material.OAK_DOOR,
+                lang.tr("menu.leave"), List.of(), "leave"));
+        show(player, "menu.maps-title", "menu.maps-content", entries);
+    }
+
+    public void openFfa(Player player) {
+        show(player, "menu.ffa-title", "menu.ffa-content",
+                modeEntries(false));
+    }
+
+    public void openDuelModes(Player player) {
+        show(player, "menu.duel-title", "menu.duel-content",
+                modeEntries(true));
+    }
+
+    /** Old FFA/duel mode screens: modes at 10/13/16, back, leave. */
+    private List<Entry> modeEntries(boolean duel) {
+        List<Entry> entries = new ArrayList<>();
+        int[] slots = {10, 13, 16, 11, 14, 15};
+        int i = 0;
+        for (var mode : service.config().ffaModes()) {
+            if (i >= slots.length) break;
+            int players = duel
+                    ? service.duelQueueCount(mode.id())
+                    : service.ffaPlayerCount(mode.id());
+            entries.add(new Entry(slots[i++], icon(mode.icon()),
+                    mode.display(),
+                    lore(duel ? "menu.duel-mode-lore"
+                                    : "menu.mode-lore",
+                            "players", Integer.toString(players)),
+                    (duel ? "duelmode:" : "ffa:") + mode.id()));
+        }
+        if (entries.isEmpty())
+            entries.add(new Entry(13, Material.BARRIER,
+                    lang.tr("ffa.arena-unavailable", "mode", "FFA"),
+                    List.of(), "main"));
+        entries.add(new Entry(18, Material.ARROW,
+                lang.tr("menu.back"), List.of(), "main"));
+        entries.add(new Entry(26, Material.OAK_DOOR,
+                lang.tr("menu.leave"), List.of(), "leave"));
+        return entries;
+    }
+
+    private int ffaPlayers() {
+        int count = 0;
+        for (var mode : service.config().ffaModes())
+            count += service.ffaPlayerCount(mode.id());
+        return count;
+    }
+
+    private String groupLabel(String group) {
+        return switch (BedwarsEngine.groupKey(group)) {
+            case "solo" -> MinigamesLang.plain(lang.tr("menu.solo"));
+            case "doubles" ->
+                    MinigamesLang.plain(lang.tr("menu.duplas"));
+            case "trios" -> MinigamesLang.plain(lang.tr("menu.trios"));
+            default -> group;
+        };
+    }
+
+    private Material icon(String name) {
+        Material material = Material.matchMaterial(
+                name == null ? "" : name);
+        return material == null ? Material.IRON_SWORD : material;
+    }
+
+    private List<String> lore(String key, String... tokens) {
+        List<String> lines = new ArrayList<>();
+        for (String line : lang.tr(key, tokens).split("\n"))
+            if (!line.isBlank() && lines.size() < 2) lines.add(line);
+        return lines;
+    }
+
+    private List<String> lore(String key, String token, int value) {
+        return lore(key, token, Integer.toString(value));
+    }
+
+    // ---- rendering: same entries, chest or Bedrock form ----
+
+    private void show(Player player, String titleKey,
+                      String contentKey, List<Entry> entries) {
+        if (context.isBedrockPlayer(player)) {
+            List<String> buttons = new ArrayList<>();
+            for (Entry entry : entries)
+                buttons.add(MinigamesLang.plain(entry.title()));
+            buttons.add(MinigamesLang.plain(lang.tr("menu.close")));
+            if (forms.openSimpleForm(player,
+                    MinigamesLang.plain(lang.tr(titleKey)),
+                    MinigamesLang.plain(lang.tr(contentKey)),
+                    buttons, index -> runOnPlayerThread(player, () -> {
+                        if (index >= 0 && index < entries.size())
+                            act(player, entries.get(index).action());
+                    })))
+                return;
+        }
         Holder holder = new Holder();
         Inventory inventory = Bukkit.createInventory(holder, 27,
-                lang.tr("menu.title"));
+                lang.tr(titleKey));
         holder.inventory = inventory;
         ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ",
                 List.of());
         for (int slot = 0; slot < inventory.getSize(); slot++)
             inventory.setItem(slot, filler);
-        for (int i = 0; i < ENTRIES.size(); i++) {
-            Entry entry = ENTRIES.get(i);
-            List<String> lore = new ArrayList<>();
-            for (String line : lang.tr(entry.loreKey(), tokens)
-                    .split("\n"))
-                if (lore.size() < 2) lore.add(line);
-            inventory.setItem(SLOTS[i], item(entry.icon(),
-                    lang.tr(entry.titleKey(), tokens), lore));
+        for (Entry entry : entries) {
+            inventory.setItem(entry.slot(),
+                    item(entry.icon(), entry.title(), entry.lore()));
+            holder.actions.put(entry.slot(), entry.action());
         }
-        inventory.setItem(26, item(Material.BARRIER,
-                lang.tr("menu.close"), List.of()));
         player.openInventory(inventory);
     }
 
@@ -133,15 +246,23 @@ public final class MinigamesMenu implements Listener {
         return stack;
     }
 
-    private void act(Player player, Action action) {
-        switch (action) {
-            case MACE -> service.enterMace(player);
-            case BEDWARS -> service.enterBedwars(player, null);
-            case DUEL -> service.enterDuel(player);
-            case LOBBY -> service.enterLobby(player);
-            case LEAVE -> service.leaveToSurvival(player);
-            case STATS -> service.sendStats(player);
-            case CLOSE -> player.closeInventory();
+    private void act(Player player, String action) {
+        if (action.startsWith("bwmap:"))
+            service.enterBedwars(player, action.substring(6));
+        else if (action.startsWith("bw:"))
+            service.enterBedwars(player, action.substring(3));
+        else if (action.startsWith("ffa:"))
+            service.enterFfa(player, action.substring(4));
+        else if (action.startsWith("duelmode:"))
+            service.duel().openSelector(player, action.substring(9));
+        else switch (action) {
+            case "main" -> open(player);
+            case "bedwars" -> openBedwars(player);
+            case "maps" -> openMaps(player);
+            case "ffa" -> openFfa(player);
+            case "duel" -> openDuelModes(player);
+            case "leave" -> service.leaveToSurvival(player);
+            default -> player.closeInventory();
         }
     }
 
@@ -156,22 +277,14 @@ public final class MinigamesMenu implements Listener {
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof Holder))
+        if (!(event.getInventory().getHolder() instanceof Holder holder))
             return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        int slot = event.getRawSlot();
-        if (slot == 26) {
-            player.closeInventory();
-            return;
-        }
-        for (int i = 0; i < SLOTS.length; i++) {
-            if (SLOTS[i] == slot) {
-                player.closeInventory();
-                act(player, ENTRIES.get(i).action());
-                return;
-            }
-        }
+        String action = holder.actions.get(event.getRawSlot());
+        if (action == null) return;
+        player.closeInventory();
+        act(player, action);
     }
 
     @EventHandler

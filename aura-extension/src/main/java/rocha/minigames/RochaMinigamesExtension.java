@@ -18,10 +18,15 @@ import java.util.List;
  * no reflection toward the old Aura: everything goes through the
  * Lite API (sessions()/presence()/systems()).
  *
- * <p>Milestone 3 scope: lobby2 + MacePvP + BedWars classic + duel
- * playable on the host contracts, reusing the master arena/shop
- * shape inside the shell. The master branch keeps the standalone
- * engine as reference and is untouched by this branch.
+ * <p>Restored old profile process: the same world pack is
+ * provisioned from the same GitLab asset at boot (lobby2 built,
+ * minigames wild arenas, snow_islands/solo/trios, speedway), the
+ * old defaults are seeded without overwriting owner edits, and
+ * the lobby2 default NPCs are seeded create-if-absent, each to
+ * its real mode. Only the approved new pieces stay new: the Lite
+ * contracts (session/profile, contextual tab, layered nametag)
+ * and the individual scoreboard. The master branch keeps the
+ * standalone engine as reference and is untouched.
  */
 public final class RochaMinigamesExtension implements AuraExtension {
     private MinigameService service;
@@ -35,7 +40,15 @@ public final class RochaMinigamesExtension implements AuraExtension {
                             + "extensao de minigames nao sobe sem eles.");
         MinigamesLang lang = new MinigamesLang(context);
         MinigamesConfig config = new MinigamesConfig(context);
-        config.load();
+        config.load(); // seeds old defaults, never overwrites
+        // Old boot order: provision the profile worlds (same pack,
+        // same URL, SHA checked) before profile/arenas/NPCs, so a
+        // first boot with only the slim jar ends with real worlds
+        // and no manual step. Failure keeps boot alive; the mode
+        // stays unavailable PT/EN, never a fabricated platform.
+        ProfileWorlds.Result worlds =
+                new ProfileWorlds(context, config).provision();
+        config.detectArenas();
         PlayerDataStore data = new PlayerDataStore(context, config);
         data.load();
         BedrockForms forms = new BedrockForms(context.logger());
@@ -50,6 +63,7 @@ public final class RochaMinigamesExtension implements AuraExtension {
                 config.lobbyWorld(), config.profileWorlds(),
                 allowedCommands());
         service.ensureWorlds();
+        DefaultNpcs.seed(context);
         var pluginManager = Bukkit.getPluginManager();
         pluginManager.registerEvents(service, context.plugin());
         pluginManager.registerEvents(menu, context.plugin());
@@ -60,12 +74,15 @@ public final class RochaMinigamesExtension implements AuraExtension {
         pluginManager.registerEvents(service.duel(), context.plugin());
         Runnable reload = () -> {
             config.reload();
+            new ProfileWorlds(context, config).provision();
+            config.detectArenas();
             context.systems().registerWorldProfile(
                     context.extensionId(), MinigameService.PROFILE_ID,
                     "BedWars & Minigames", config.lobbyWorld(),
                     config.profileWorlds(),
                     allowedCommands());
             service.ensureWorlds();
+            DefaultNpcs.seed(context);
         };
         context.registerCommand(new MinigamesCommand(lang, service,
                 menu, reload, false));
@@ -86,10 +103,13 @@ public final class RochaMinigamesExtension implements AuraExtension {
             }
         });
         context.logger().info("BedWars & Minigames (extensao Lite) "
-                + "carregado: lobby " + config.lobbyWorld()
-                + ", MacePvP em " + config.arenaWorld()
-                + ", BedWars classico (" + config.arenas().size()
-                + " arena(s)) e duelo jogaveis.");
+                + "carregado: mundos do perfil prontos "
+                + worlds.ready() + (worlds.unavailable().isEmpty()
+                        ? "" : ", indisponiveis "
+                                + worlds.unavailable())
+                + "; BedWars (" + config.arenas().size()
+                + " arena(s) reais), FFA Mace/NoDebuff/Axe e duelo "
+                + "nas arenas wild.");
     }
 
     private static List<String> allowedCommands() {

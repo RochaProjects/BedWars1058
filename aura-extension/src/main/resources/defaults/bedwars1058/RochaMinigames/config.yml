@@ -1,0 +1,73 @@
+world: minigames
+
+shared-spawns:
+  - [-20, -59, 14]
+  - [-26, -59, 2]
+  - [-20, -59, -3]
+  - [-15, -59, -9]
+  - [-7, -59, -15]
+  - [8, -59, -25]
+  - [12, -59, -19]
+  - [20, -59, -13]
+  - [29, -59, -3]
+  - [24, -59, 4]
+  - [27, -59, 15]
+  - [22, -59, 25]
+  - [10, -59, 29]
+  - [-2, -59, 26]
+
+modes:
+  mace_pvp:
+    display: Mace PvP
+    icon: MACE
+    arena: wild_01
+  nodebuff:
+    display: NoDebuff
+    icon: SPLASH_POTION
+    arena: wild_02
+  axe_pvp:
+    display: Axe PvP
+    icon: DIAMOND_AXE
+    arena: wild_03
+
+templates:
+  wild:
+    min: [-63, -2, -71]
+    max: [195, 129, 187]
+    spacing-blocks: 384
+
+arenas:
+  wild_01:
+    template: wild
+    mode: ffa
+    min: [-63, -2, -71]
+    max: [195, 129, 187]
+    center: [66, 64, 58]
+  wild_02:
+    template: wild
+    mode: ffa
+    min: [321, -2, -71]
+    max: [579, 129, 187]
+    center: [450, 64, 58]
+  wild_03:
+    template: wild
+    mode: ffa
+    min: [-447, -2, -71]
+    max: [-189, 129, 187]
+    center: [-318, 64, 58]
+  wild_04:
+    template: wild
+    mode: ffa
+    min: [-63, -2, 313]
+    max: [195, 129, 571]
+    center: [66, 64, 442]
+  wild_05:
+    template: wild
+    mode: ffa
+    min: [-63, -2, -455]
+    max: [195, 129, -197]
+    center: [66, 64, -326]
+
+# Arenas dedicadas ao duelo 1v1 (mesmo mundo/template do FFA).
+duel:
+  arenas: [wild_04, wild_05]

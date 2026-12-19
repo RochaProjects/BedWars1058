@@ -69,13 +69,23 @@ class Marco3MatchTest {
     }
 
     @Test
-    void defaultArenaIsPlayable() {
-        ArenaDef def = ArenaDef.defaultArena("bedwars");
-        assertTrue(def.playable(), def.issues().toString());
-        assertEquals(4, def.teams().size());
-        assertEquals(4, def.capacity());
-        assertEquals(4, def.diamond().size());
-        assertEquals(1, def.emerald().size());
+    void seededProfileArenasParsePlayable() throws Exception {
+        // No generated arena: the seeded old defaults are the arenas.
+        for (String id : List.of("snow_islands", "snow_islands_solo",
+                "snow_islands_trios", "speedway")) {
+            try (var in = getClass().getClassLoader()
+                    .getResourceAsStream("defaults/bedwars1058/Arenas/"
+                            + id + ".yml")) {
+                assertTrue(in != null, id);
+                YamlConfiguration yaml = YamlConfiguration
+                        .loadConfiguration(new java.io.InputStreamReader(
+                                in, java.nio.charset.StandardCharsets.UTF_8));
+                ArenaDef def = ArenaDef.parse(id, id, yaml);
+                assertTrue(def.playable(),
+                        id + ": " + def.issues());
+                assertFalse(def.teams().isEmpty(), id);
+            }
+        }
     }
 
     @Test
@@ -140,7 +150,7 @@ class Marco3MatchTest {
         assertTrue(MatchRules.canPay(4, 4));
         assertFalse(MatchRules.canPay(3, 4));
         assertFalse(MatchRules.canPay(10, -1));
-        assertEquals(24, BedwarsShop.CATALOG.size());
+        assertEquals(29, BedwarsShop.CATALOG.size());
         assertEquals(6, BedwarsShop.UPGRADES.size());
         for (var item : BedwarsShop.CATALOG)
             assertTrue(item.price() > 0, item.kind().name());

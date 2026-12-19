@@ -74,8 +74,9 @@ import java.util.UUID;
  * porting its ownership: survival inventory/XP/tab/nametag/board
  * stay with the Lite through sessions()/presence(), stats/level
  * stay in the extension folder, rewards are idempotent server
- * money. An existing arena config + world is reused as-is; with
- * none, a generated default arena makes the mode really playable.
+ * money. Arenas are the real profile ones (snow_islands/solo/
+ * trios, speedway) or owner arenas; there is no generated arena,
+ * and without a real arena the mode is unavailable, never faked.
  *
  * <p>Anti-duplication: death drops only match currency (to the
  * killer when there is one), permanent kit cannot be dropped or
@@ -172,6 +173,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
     private final Map<String, Match> matches = new LinkedHashMap<>();
     private final Map<UUID, Match> byPlayer = new HashMap<>();
     private final List<UUID> queue = new ArrayList<>();
+    private final Map<UUID, String> queueGroup = new HashMap<>();
     private Object tickTask;
     private int matchCounter;
 
@@ -183,7 +185,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         this.config = config;
         this.data = data;
         this.service = service;
-        this.shop = new BedwarsShop(context, lang, forms, this);
+        this.shop = new BedwarsShop(context, lang, forms, this, config);
     }
 
     BedwarsShop shop() { return shop; }
@@ -213,24 +215,56 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         matches.clear();
         byPlayer.clear();
         queue.clear();
+        queueGroup.clear();
     }
 
-    /** Loads detected arena worlds; builds the generated default. */
+    /** Loads detected real arena worlds (never creates one). */
     void ensureArenas() {
         for (ArenaDef def : config.arenas()) {
             Match match = matches.computeIfAbsent(def.id(),
                     id -> new Match(newMatchId(def), def));
-            if (match.world == null) {
-                match.world = service.ensureWorldRaw(def.worldName());
-                if (match.world != null && def.generated())
-                    buildGeneratedArena(match);
-            }
+            if (match.world == null)
+                match.world = service.ensureWorld(def.worldName());
         }
+        matches.keySet().retainAll(config.arenas().stream()
+                .map(ArenaDef::id).toList());
+    }
+
+    /** Group key: Solo / Doubles (Duplas) / Trios, old groups. */
+    static String groupKey(String raw) {
+        if (raw == null) return "";
+        return switch (raw.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "solo" -> "solo";
+            case "doubles", "duplas", "dupla", "double" -> "doubles";
+            case "trios", "trio" -> "trios";
+            default -> raw.trim().toLowerCase(java.util.Locale.ROOT);
+        };
+    }
+
+    int groupPlayerCount(String group) {
+        int count = 0;
+        for (Match match : matches.values())
+            if (groupKey(match.def.group()).equals(groupKey(group)))
+                count += match.members.size();
+        return count;
+    }
+
+    int groupMapCount(String group) {
+        int count = 0;
+        for (ArenaDef def : config.arenas())
+            if (groupKey(def.group()).equals(groupKey(group)))
+                count++;
+        return count;
     }
 
     private String newMatchId(ArenaDef def) {
         return def.id() + "-" + System.currentTimeMillis() + "-"
                 + (++matchCounter);
+    }
+
+    int arenaPlayerCount(String arenaId) {
+        Match match = matches.get(arenaId);
+        return match == null ? 0 : match.members.size();
     }
 
     int playerCount() {
@@ -249,6 +283,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
     }
 
     void leaveQueue(Player player) {
+        queueGroup.remove(player.getUniqueId());
         if (queue.remove(player.getUniqueId()))
             player.sendMessage(lang.tr("bedwars.queue-left"));
     }
@@ -261,6 +296,11 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             return;
         }
         ensureArenas();
+        if (matches.isEmpty()) {
+            player.sendMessage(lang.tr("bedwars.arena-unavailable"));
+            return;
+        }
+        String group = null;
         Match target = null;
         if (arenaId != null && !arenaId.isBlank()) {
             for (Match match : matches.values())
@@ -268,12 +308,22 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                         || match.def.displayName()
                                 .equalsIgnoreCase(arenaId))
                     target = match;
-            if (target == null) {
+            if (target == null
+                    && groupMapCount(arenaId) > 0) {
+                group = groupKey(arenaId);
+                for (Match match : matches.values())
+                    if (groupKey(match.def.group()).equals(group)
+                            && joinable(match)) {
+                        target = match;
+                        break;
+                    }
+            }
+            if (target == null && group == null) {
                 player.sendMessage(lang.tr("bedwars.arena-unknown",
                         "arena", arenaId));
                 return;
             }
-            if (!joinable(target)) {
+            if (target != null && !joinable(target)) {
                 player.sendMessage(lang.tr("bedwars.arena-busy",
                         "arena", displayName(target.def)));
                 return;
@@ -288,12 +338,16 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         if (target == null) {
             if (!queue.contains(player.getUniqueId()))
                 queue.add(player.getUniqueId());
+            if (group != null)
+                queueGroup.put(player.getUniqueId(), group);
+            else queueGroup.remove(player.getUniqueId());
             player.sendMessage(lang.tr("bedwars.queued",
                     "position", Integer.toString(
                             queue.indexOf(player.getUniqueId()) + 1)));
             return;
         }
         queue.remove(player.getUniqueId());
+        queueGroup.remove(player.getUniqueId());
         joinMatch(player, target);
     }
 
@@ -305,6 +359,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
     }
 
     private void joinMatch(Player player, Match match) {
+        queueGroup.remove(player.getUniqueId());
         List<Integer> sizes = new ArrayList<>();
         for (Team team : match.teams) sizes.add(team.members.size());
         int teamIndex = MatchRules.pickTeam(sizes,
@@ -338,13 +393,19 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
 
     private void giveWaitingItems(Player player) {
         var inventory = player.getInventory();
-        inventory.setItem(0, service.lobbyItem(Material.COMPASS,
+        // Old pre-game-items: stats head 0, vote map 4, leave bed 8.
+        // The map opens the team selector (combat vote is not
+        // ported; registered in the parity doc).
+        inventory.setItem(0, service.lobbyItem(Material.PLAYER_HEAD,
+                "bedwars-stats", "lobby.item-stats",
+                "lobby.item-stats-lore"));
+        inventory.setItem(4, service.lobbyItem(Material.MAP,
                 "bedwars-team", "bedwars.item-team",
                 "bedwars.item-team-lore"));
-        inventory.setItem(8, service.lobbyItem(Material.OAK_DOOR,
+        inventory.setItem(8, service.lobbyItem(Material.RED_BED,
                 "bedwars-leave", "bedwars.item-leave",
                 "bedwars.item-leave-lore"));
-        inventory.setHeldItemSlot(0);
+        inventory.setHeldItemSlot(4);
     }
 
     /** Voluntary leave: eliminate if running, then back to lobby. */
@@ -458,8 +519,11 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         if (match.state != State.WAITING) return;
         if (match.members.size() >= match.def.minPlayers()) {
             match.state = State.COUNTDOWN;
+            // Old countdowns: regular 40, half arena 25, full 5.
             match.countdown = match.members.size()
                     >= match.def.capacity() ? 5
+                    : match.members.size() * 2
+                            >= match.def.capacity() ? 25
                     : config.bedwarsCountdownSeconds();
             announce(match, "bedwars.countdown-start", "seconds",
                     Integer.toString(match.countdown));
@@ -495,7 +559,6 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         match.state = State.RUNNING;
         match.elapsed = 0;
         match.startedWith = match.members.size();
-        if (match.def.generated()) buildGeneratedArena(match);
         ensureBeds(match);
         spawnNpcs(match);
         for (Member member : match.members.values()) {
@@ -581,17 +644,22 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         fresh.world = match.world;
         matches.put(match.def.id(), fresh);
         for (Player player : online) service.backToLobby(player);
-        // Queued players enter the freed arena without a manual step.
+        // Queued players enter the freed arena (same group first)
+        // without a manual step.
         List<UUID> waiting = new ArrayList<>(queue);
         for (UUID id : waiting) {
             Player player = Bukkit.getPlayer(id);
             if (player == null) {
                 queue.remove(id);
+                queueGroup.remove(id);
                 continue;
             }
+            String wanted = queueGroup.get(id);
             if (service.placeOf(player)
-                    == MinigameService.Place.LOBBY)
-                join(player, null);
+                    == MinigameService.Place.LOBBY
+                    && (wanted == null || wanted.equals(
+                            groupKey(match.def.group()))))
+                join(player, wanted);
         }
     }
 
@@ -694,43 +762,79 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         if (match.state == State.RUNNING) refreshAllVisuals(match);
     }
 
+    /**
+     * Old generators.yml + forge tiers: iron 2s x2 cap32, gold 6s
+     * x2 cap7; diamond 30/20/15s from 0/360/1080, emerald 70/50/30s
+     * from 0/720/1440; forge edits base generators (and adds
+     * emerald at the base from tier 3), exactly as upgrades2.yml.
+     */
     private void tickGenerators(Match match) {
-        int phaseTier = match.elapsed >= 900 ? 2
-                : match.elapsed >= 420 ? 1 : 0;
+        // {ironDelay, ironAmount, ironCap, goldDelay, goldAmount,
+        //  goldCap, emeraldDelay, emeraldAmount, emeraldCap}
+        int[][] forgeTable = {
+                {2, 2, 32, 6, 2, 7, 0, 0, 0},
+                {2, 2, 41, 3, 1, 14, 0, 0, 0},
+                {1, 2, 48, 3, 2, 21, 0, 0, 0},
+                {1, 2, 64, 3, 2, 29, 10, 1, 10},
+                {1, 4, 120, 2, 4, 80, 10, 2, 20}};
         for (Team team : match.teams) {
             if (team.members.isEmpty()) continue;
-            int forge = upgradeLevel(team, BedwarsShop.Upgrade.FORGE);
-            if (match.elapsed % MatchRules.generatorIntervalSeconds(
-                    config.ironSeconds(), forge) == 0)
+            int forge = Math.min(4, upgradeLevel(team,
+                    BedwarsShop.Upgrade.FORGE));
+            int[] row = forgeTable[forge];
+            if (match.elapsed % row[0] == 0)
                 for (var point : team.def.iron())
-                    spawnResource(match, point, Material.IRON_INGOT, 48);
-            if (match.elapsed % MatchRules.generatorIntervalSeconds(
-                    config.goldSeconds(), forge) == 0)
+                    spawnResource(match, point, Material.IRON_INGOT,
+                            row[1], row[2]);
+            if (match.elapsed % row[3] == 0)
                 for (var point : team.def.gold())
-                    spawnResource(match, point, Material.GOLD_INGOT, 16);
+                    spawnResource(match, point, Material.GOLD_INGOT,
+                            row[4], row[5]);
+            if (row[6] > 0 && match.elapsed % row[6] == 0)
+                for (var point : team.def.iron())
+                    spawnResource(match, point, Material.EMERALD,
+                            row[7], row[8]);
         }
-        if (match.elapsed % MatchRules.generatorIntervalSeconds(
-                config.diamondSeconds(), phaseTier) == 0)
+        int diamondDelay = match.elapsed >= 1080 ? 15
+                : match.elapsed >= 360 ? 20 : config.diamondSeconds();
+        int diamondCap = match.elapsed >= 1080 ? 8
+                : match.elapsed >= 360 ? 6 : 4;
+        if (match.elapsed % diamondDelay == 0)
             for (var point : match.def.diamond())
-                spawnResource(match, point, Material.DIAMOND, 8);
-        if (match.elapsed % MatchRules.generatorIntervalSeconds(
-                config.emeraldSeconds(), phaseTier) == 0)
+                spawnResource(match, point, Material.DIAMOND, 1,
+                        diamondCap);
+        int emeraldDelay = match.elapsed >= 1440 ? 30
+                : match.elapsed >= 720 ? 50 : config.emeraldSeconds();
+        int emeraldCap = match.elapsed >= 1440 ? 8
+                : match.elapsed >= 720 ? 6 : 4;
+        if (match.elapsed % emeraldDelay == 0)
             for (var point : match.def.emerald())
-                spawnResource(match, point, Material.EMERALD, 4);
+                spawnResource(match, point, Material.EMERALD, 1,
+                        emeraldCap);
+        // Old next-event announcements at tier starts.
+        if (match.elapsed == 360 || match.elapsed == 1080)
+            announce(match, "bedwars.event-diamond",
+                    "tier", match.elapsed == 360 ? "II" : "III");
+        if (match.elapsed == 720 || match.elapsed == 1440)
+            announce(match, "bedwars.event-emerald",
+                    "tier", match.elapsed == 720 ? "II" : "III");
     }
 
     private void spawnResource(Match match,
                                MinigamesConfig.Point point,
-                               Material material, int cap) {
+                               Material material, int amount, int cap) {
         if (match.world == null || point == null) return;
         Location at = location(match.world, point).add(0, 0.6, 0);
         long nearby = match.world.getNearbyEntities(at, 2.5, 2.5, 2.5)
                 .stream()
                 .filter(entity -> entity instanceof Item item
                         && item.getItemStack().getType() == material)
-                .count();
+                .mapToLong(entity -> ((Item) entity).getItemStack()
+                        .getAmount())
+                .sum();
         if (nearby >= cap) return;
-        Item item = match.world.dropItem(at, new ItemStack(material));
+        Item item = match.world.dropItem(at,
+                new ItemStack(material, amount));
         item.setVelocity(new org.bukkit.util.Vector(0, 0.05, 0));
         item.setPickupDelay(0);
     }
@@ -1012,9 +1116,9 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         switch (item.kind()) {
             case WOOL -> add(player, new ItemStack(team.def.wool(), 16));
             case WOOD -> add(player,
-                    new ItemStack(Material.OAK_PLANKS, 16));
+                    new ItemStack(Material.OAK_WOOD, 16));
             case END_STONE -> add(player,
-                    new ItemStack(Material.END_STONE, 12));
+                    new ItemStack(Material.END_STONE, 16));
             case OBSIDIAN -> add(player,
                     new ItemStack(Material.OBSIDIAN, 4));
             case LADDER -> add(player,
@@ -1079,10 +1183,20 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                     new ItemStack(Material.FIRE_CHARGE));
             case WATER_BUCKET -> add(player,
                     new ItemStack(Material.WATER_BUCKET));
+            case CLAY -> add(player,
+                    new ItemStack(Material.ORANGE_TERRACOTTA, 16));
+            case GLASS -> add(player,
+                    new ItemStack(Material.GLASS, 4));
             case SPEED_POTION -> add(player,
                     potion(PotionType.SWIFTNESS));
             case JUMP_POTION -> add(player,
                     potion(PotionType.LEAPING));
+            case INVISIBILITY_POTION -> add(player,
+                    potion(PotionType.INVISIBILITY));
+            case MAGIC_MILK -> add(player,
+                    new ItemStack(Material.MILK_BUCKET));
+            case SPONGE -> add(player,
+                    new ItemStack(Material.SPONGE));
         }
     }
 
@@ -1185,8 +1299,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
     // ---- visuals (declared to the host, never written directly) ----
 
     String displayName(ArenaDef def) {
-        return def.generated() ? lang.tr("bedwars.default-arena")
-                : def.displayName();
+        return def.displayName();
     }
 
     private String teamName(Team team) {
@@ -1307,70 +1420,6 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
     }
 
     // ---- arena fixtures / reset ----
-
-    /**
-     * Builds (or repairs) the generated arena islands from the
-     * definition points. Only ever called for the generated arena
-     * world; a legacy owner world is never rebuilt.
-     */
-    private void buildGeneratedArena(Match match) {
-        World world = match.world;
-        if (world == null) return;
-        for (Team team : match.teams) {
-            Location spawn = location(world, team.def.spawn());
-            platform(world, spawn.getBlockX(), 64, spawn.getBlockZ(),
-                    5, Material.STONE_BRICKS);
-            border(world, spawn.getBlockX(), 64, spawn.getBlockZ(), 5,
-                    terracotta(team.def.colorName()));
-            // Team chest + ender chest beside the spawn.
-            Block chest = world.getBlockAt(spawn.getBlockX() + 2, 65,
-                    spawn.getBlockZ() + 2);
-            if (chest.getType() == Material.AIR)
-                chest.setType(Material.CHEST, false);
-            Block ender = world.getBlockAt(spawn.getBlockX() - 2, 65,
-                    spawn.getBlockZ() + 2);
-            if (ender.getType() == Material.AIR)
-                ender.setType(Material.ENDER_CHEST, false);
-        }
-        platform(world, 0, 64, 0, 5, Material.SMOOTH_STONE);
-        for (var point : match.def.diamond())
-            platform(world, (int) Math.floor(point.x()), 64,
-                    (int) Math.floor(point.z()), 2,
-                    Material.SMOOTH_STONE);
-        // Waiting platform high above the center.
-        platform(world, 0, 82, 0, 4, Material.GLASS);
-        ensureBeds(match);
-    }
-
-    private Material terracotta(String colorName) {
-        try {
-            return Material.valueOf(colorName + "_TERRACOTTA");
-        } catch (IllegalArgumentException ex) {
-            return Material.TERRACOTTA;
-        }
-    }
-
-    private void platform(World world, int cx, int y, int cz,
-                          int radius, Material material) {
-        for (int x = cx - radius; x <= cx + radius; x++)
-            for (int z = cz - radius; z <= cz + radius; z++) {
-                Block block = world.getBlockAt(x, y, z);
-                if (block.getType() == Material.AIR)
-                    block.setType(material, false);
-            }
-    }
-
-    private void border(World world, int cx, int y, int cz,
-                        int radius, Material material) {
-        for (int x = cx - radius; x <= cx + radius; x++)
-            for (int z = cz - radius; z <= cz + radius; z++)
-                if (Math.abs(x - cx) == radius
-                        || Math.abs(z - cz) == radius) {
-                    Block block = world.getBlockAt(x, y, z);
-                    if (block.getType() == Material.STONE_BRICKS)
-                        block.setType(material, false);
-                }
-    }
 
     /**
      * Makes sure every team has a real bed block near its Bed point:
@@ -1533,8 +1582,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                         || entity instanceof org.bukkit.entity.Arrow)
                     entity.remove();
             }
-            if (match.def.generated()) buildGeneratedArena(match);
-            else ensureBeds(match);
+            ensureBeds(match);
         }
         match.placed.clear();
         match.brokenOriginal.clear();
@@ -1694,7 +1742,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                     killer.getUniqueId());
             if (finalKill) {
                 data.recordFinalKill(killer.getUniqueId(),
-                        config.killLevelXp());
+                        config.bedwarsFinalKillLevelXp());
                 ContextSessionApi sessions = context.sessions();
                 if (sessions != null
                         && config.bedwarsFinalKillRewardCents() > 0)
@@ -1706,6 +1754,16 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             } else {
                 data.recordKill(killer.getUniqueId(),
                         config.killLevelXp());
+                ContextSessionApi sessions = context.sessions();
+                if (sessions != null
+                        && config.bedwarsKillRewardCents() > 0)
+                    sessions.rewardMoney(killer.getUniqueId(),
+                            config.bedwarsKillRewardCents(),
+                            "bedwars-kill",
+                            MatchRules.bedwarsKillKey(match.id,
+                                    victim.getUniqueId(),
+                                    data.stats(victim.getUniqueId())
+                                            .deaths()));
             }
             for (ItemStack stack : currency)
                 add(killer, stack);
@@ -1903,7 +1961,8 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         if (!owner.bedAlive) return;
         owner.bedAlive = false;
         removeBedBlocks(match, owner);
-        data.recordBedBroken(player.getUniqueId());
+        data.recordBedBroken(player.getUniqueId(),
+                config.bedwarsBedLevelXp());
         ContextSessionApi sessions = context.sessions();
         if (sessions != null && config.bedwarsBedRewardCents() > 0)
             sessions.rewardMoney(player.getUniqueId(),
@@ -2012,7 +2071,10 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         String action = service.lobbyAction(event.getItem());
         if (action != null && match.state != State.RUNNING) {
             event.setCancelled(true);
-            if (action.equals("bedwars-team")) openTeamSelector(player);
+            if (action.equals("bedwars-stats"))
+                service.sendStats(player);
+            else if (action.equals("bedwars-team"))
+                openTeamSelector(player);
             else if (action.equals("bedwars-leave"))
                 service.leaveMatchOrSurvival(player);
             return;

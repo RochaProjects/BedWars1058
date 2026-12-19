@@ -1,0 +1,799 @@
+kits:
+  mace_pvp:
+    contents:
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: MACE
+      meta:
+        ==: ItemMeta
+        meta-type: UNSPECIFIC
+        enchants:
+          minecraft:density: 5
+          minecraft:mending: 1
+          minecraft:unbreaking: 3
+          minecraft:wind_burst: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: MACE
+      meta:
+        ==: ItemMeta
+        meta-type: UNSPECIFIC
+        enchants:
+          minecraft:breach: 4
+          minecraft:mending: 1
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: WIND_CHARGE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: GOLDEN_APPLE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: ENDER_PEARL
+      amount: 16
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: FIREWORK_ROCKET
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: ELYTRA
+      meta:
+        ==: ItemMeta
+        meta-type: UNSPECIFIC
+        enchants:
+          minecraft:mending: 1
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: WIND_CHARGE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: GOLDEN_APPLE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: FIREWORK_ROCKET
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: WIND_CHARGE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: GOLDEN_APPLE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: FIREWORK_ROCKET
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: WIND_CHARGE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: GOLDEN_APPLE
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: ENDER_PEARL
+      amount: 16
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: FIREWORK_ROCKET
+      amount: 64
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+    armor:
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: NETHERITE_BOOTS
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:feather_falling: 4
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: NETHERITE_LEGGINGS
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: NETHERITE_CHESTPLATE
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: NETHERITE_HELMET
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    offhand:
+      ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: TOTEM_OF_UNDYING
+  nodebuff:
+    contents:
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_SWORD
+      meta:
+        ==: ItemMeta
+        meta-type: UNSPECIFIC
+        enchants:
+          minecraft:mending: 1
+          minecraft:sharpness: 5
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    armor:
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_BOOTS
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:feather_falling: 4
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_LEGGINGS
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_CHESTPLATE
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_HELMET
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    offhand:
+      ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: AIR
+      amount: 0
+  axe_pvp:
+    contents:
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_AXE
+      meta:
+        ==: ItemMeta
+        meta-type: UNSPECIFIC
+        enchants:
+          minecraft:mending: 1
+          minecraft:sharpness: 5
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_strength
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_swiftness
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SPLASH_POTION
+      meta:
+        ==: ItemMeta
+        meta-type: POTION
+        potion-type: minecraft:strong_healing
+    armor:
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_BOOTS
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:feather_falling: 4
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_LEGGINGS
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_CHESTPLATE
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    - ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: DIAMOND_HELMET
+      meta:
+        ==: ItemMeta
+        meta-type: ARMOR
+        enchants:
+          minecraft:mending: 1
+          minecraft:protection: 4
+          minecraft:unbreaking: 3
+    offhand:
+      ==: org.bukkit.inventory.ItemStack
+      v: 4189
+      type: SHIELD

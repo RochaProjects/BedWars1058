@@ -15,8 +15,9 @@ import java.util.Map;
  * group, minPlayers, maxInTeam, waiting.Loc, Team.&lt;color&gt;.Spawn/
  * Bed/Shop/Upgrade/Iron/Gold, generator.Diamond/Emerald), so an
  * existing arena config + world is detected and reused as-is and
- * nothing of his is converted in place. The generated default arena
- * uses the same record, so match code never branches on origin.
+ * nothing of his is converted in place. There is no generated
+ * arena: the profile arenas (snow_islands/solo/trios, speedway)
+ * come from the seeded defaults + the downloaded world pack.
  */
 public record ArenaDef(String id, String displayName, String worldName,
                        String group, int minPlayers, int maxInTeam,
@@ -186,60 +187,6 @@ public record ArenaDef(String id, String displayName, String worldName,
         } catch (IllegalArgumentException ex) {
             return null;
         }
-    }
-
-    // ---- generated default arena (no manual setup to test) ----
-
-    /**
-     * Four-team solo arena around the origin of its own world. The
-     * engine builds the islands from these points when the world is
-     * fresh (or the fixtures are missing), so joining BedWars with
-     * no arena configured is a real match, never a fake one.
-     */
-    public static ArenaDef defaultArena(String worldName) {
-        int y = 64;
-        List<TeamDef> teams = new ArrayList<>();
-        // id, color, island center x/z; spawn faces the middle.
-        Object[][] layout = {
-                {"red", "RED", 0, 30},
-                {"blue", "BLUE", 30, 0},
-                {"green", "GREEN", 0, -30},
-                {"yellow", "YELLOW", -30, 0},
-        };
-        for (Object[] row : layout) {
-            String id = (String) row[0];
-            String color = (String) row[1];
-            int cx = (Integer) row[2];
-            int cz = (Integer) row[3];
-            // Forward = toward center, right = clockwise from above.
-            double fx = -Math.signum(cx), fz = -Math.signum(cz);
-            double rx = -fz, rz = fx;
-            float yaw = (float) Math.toDegrees(Math.atan2(-fx, fz));
-            teams.add(new TeamDef(id, color, namedColor(color),
-                    wool(color), bed(color),
-                    at(cx, y + 1, cz, yaw),
-                    at(cx - fx * 4, y + 1, cz - fz * 4, yaw),
-                    at(cx + fx * 2 + rx * 3, y + 1,
-                            cz + fz * 2 + rz * 3, yaw + 180),
-                    at(cx + fx * 2 - rx * 3, y + 1,
-                            cz + fz * 2 - rz * 3, yaw + 180),
-                    List.of(at(cx - fx * 4 + rx * 3, y + 1,
-                            cz - fz * 4 + rz * 3, yaw)),
-                    List.of(at(cx - fx * 4 + rx * 3, y + 1,
-                            cz - fz * 4 + rz * 3, yaw))));
-        }
-        List<MinigamesConfig.Point> diamond = List.of(
-                at(18, y + 1, 18, 0), at(-18, y + 1, 18, 0),
-                at(18, y + 1, -18, 0), at(-18, y + 1, -18, 0));
-        return new ArenaDef("default", "default", worldName, "Solo",
-                2, 1, at(0, y + 19, 0, 0), at(0, y + 12, 0, 0),
-                teams, diamond, List.of(at(0, y + 1, 0, 0)),
-                y - 24, y + 48, true);
-    }
-
-    private static MinigamesConfig.Point at(double x, double y, double z,
-                                            float yaw) {
-        return new MinigamesConfig.Point(x + 0.5, y, z + 0.5, yaw, 0f);
     }
 
     /** Team display names PT/EN for the colors arenas actually use. */

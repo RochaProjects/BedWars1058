@@ -95,7 +95,8 @@ final class MatchRules {
      * the expiry is EXPIRED and never starts a duel.
      */
     static final class Invites {
-        record Invite(UUID challenger, UUID target, long expiresAt) {}
+        record Invite(UUID challenger, UUID target, long expiresAt,
+                      String kitMode) {}
 
         private final Map<UUID, Invite> byTarget =
                 new java.util.HashMap<>();
@@ -103,11 +104,16 @@ final class MatchRules {
         /** False when the target already has a pending invite. */
         boolean send(UUID challenger, UUID target, long now,
                      long ttlMillis) {
+            return send(challenger, target, now, ttlMillis, null);
+        }
+
+        boolean send(UUID challenger, UUID target, long now,
+                     long ttlMillis, String kitMode) {
             prune(now);
             if (challenger.equals(target)) return false;
             if (byTarget.containsKey(target)) return false;
             byTarget.put(target, new Invite(challenger, target,
-                    now + Math.max(1, ttlMillis)));
+                    now + Math.max(1, ttlMillis), kitMode));
             return true;
         }
 
@@ -173,6 +179,12 @@ final class MatchRules {
                                 String teamId) {
         return "bedwars-bed:" + matchId + ":" + playerId + ":"
                 + teamId;
+    }
+
+    static String bedwarsKillKey(String matchId, UUID victimId,
+                                 int victimDeathCount) {
+        return "bedwars-kill:" + matchId + ":" + victimId + ":"
+                + victimDeathCount;
     }
 
     static String bedwarsFinalKillKey(String matchId, UUID victimId) {

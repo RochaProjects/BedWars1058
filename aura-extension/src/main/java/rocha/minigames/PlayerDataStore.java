@@ -60,8 +60,15 @@ public final class PlayerDataStore {
         importLegacyDatabase();
     }
 
+    /** Old levels.yml rankup costs. */
     static int nextLevelCost(int level) {
-        return 100 + Math.max(0, level - 1) * 50;
+        return switch (Math.max(1, level)) {
+            case 1 -> 1000;
+            case 2 -> 2000;
+            case 3 -> 3000;
+            case 4 -> 3500;
+            default -> 5000;
+        };
     }
 
     /** Pure level-up rule, tested directly. Returns {level, xpLeft}. */
@@ -161,8 +168,8 @@ public final class PlayerDataStore {
                 current.duelLosses()));
     }
 
-    public void recordBedBroken(UUID playerId) {
-        Stats current = stats(playerId);
+    public void recordBedBroken(UUID playerId, int levelXpGain) {
+        Stats current = withLevelXp(stats(playerId), levelXpGain);
         write(playerId, new Stats(current.level(), current.levelXp(),
                 current.kills(), current.deaths(), current.games(),
                 current.wins(), current.beds() + 1,

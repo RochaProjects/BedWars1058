@@ -5,17 +5,14 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
-import org.bukkit.WorldType;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -57,7 +54,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Lobby2 + MacePvP on the Lite contracts. This extension is never
+ * Lobby2 + FFA (Mace/NoDebuff/Axe) on the Lite contracts. This extension is never
  * the owner of survival inventory, XP, tab, nametag or scoreboard:
  * entering/leaving goes through sessions() (host journals the
  * complete survival snapshot before teleporting and restores it on
@@ -72,11 +69,13 @@ import java.util.concurrent.ThreadLocalRandom;
  * same arena and never recaptures a snapshot.
  */
 public final class MinigameService implements Listener {
-    enum Place { LOBBY, MACE, BEDWARS, DUEL }
+    enum Place { LOBBY, FFA, BEDWARS, DUEL }
 
     static final String PROFILE_ID = "bedwarsandminigames";
     static final String MODE_LOBBY = "lobby";
     static final String MODE_MACE = "mace_pvp";
+    static final String MODE_NODEBUFF = "nodebuff";
+    static final String MODE_AXE = "axe_pvp";
     static final String MODE_BEDWARS = BedwarsEngine.MODE_ID;
     static final String MODE_DUEL = DuelEngine.MODE_ID;
     private static final String ADMIN_PERMISSION =
@@ -88,7 +87,9 @@ public final class MinigameService implements Listener {
     private final PlayerDataStore data;
     private final MinigameModes modes = new MinigameModes();
     private final Map<UUID, Place> places = new ConcurrentHashMap<>();
-    private record Pending(Place target, Runnable onArrival) {}
+    private final Map<UUID, String> ffaModeByPlayer =
+            new ConcurrentHashMap<>();
+    private record Pending(Place target, String modeId, Runnable onArrival) {}
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private final BedrockForms forms;
     private final BedwarsEngine bedwars;
@@ -110,7 +111,12 @@ public final class MinigameService implements Listener {
                 this, forms);
         this.duel = new DuelEngine(context, lang, config, data, this,
                 forms);
-        modes.register(new MaceMode(), "mace", "macepvp", "ffa");
+        modes.register(new FfaMode(MODE_MACE, "MacePvP",
+                Material.MACE), "mace", "macepvp", "ffa");
+        modes.register(new FfaMode(MODE_NODEBUFF, "NoDebuff",
+                Material.SPLASH_POTION), "nodebuff", "no-debuff");
+        modes.register(new FfaMode(MODE_AXE, "AxePvP",
+                Material.DIAMOND_AXE), "axe", "axepvp", "axe_pvp");
         modes.register(new BedwarsMode(), "bw", "bedwars1058");
         modes.register(new DuelMode(), "duelo", "1v1");
     }
@@ -141,6 +147,16 @@ public final class MinigameService implements Listener {
     }
 
     BedwarsEngine bedwars() { return bedwars; }
+    MinigamesConfig config() { return config; }
+    int bedwarsGroupPlayers(String group) {
+        return bedwars.groupPlayerCount(group);
+    }
+    int bedwarsGroupMaps(String group) {
+        return bedwars.groupMapCount(group);
+    }
+    int duelQueueCount(String kitMode) {
+        return duel.queueCount(kitMode);
+    }
     java.util.List<ArenaDef> bedwarsArenas() { return config.arenas(); }
     DuelEngine duel() { return duel; }
     BedrockForms forms() { return forms; }
@@ -173,13 +189,21 @@ public final class MinigameService implements Listener {
         }
     }
 
-    private final class MaceMode implements MinigameModes.ModeHandler {
-        @Override public String id() { return MODE_MACE; }
-        @Override public String labelPt() { return "MacePvP"; }
-        @Override public String labelEn() { return "MacePvP"; }
-        @Override public Material icon() { return Material.MACE; }
+    private final class FfaMode implements MinigameModes.ModeHandler {
+        private final String id;
+        private final String label;
+        private final Material icon;
+        FfaMode(String id, String label, Material icon) {
+            this.id = id; this.label = label; this.icon = icon;
+        }
+        @Override public String id() { return id; }
+        @Override public String labelPt() { return label; }
+        @Override public String labelEn() { return label; }
+        @Override public Material icon() { return icon; }
         @Override public boolean playable() { return true; }
-        @Override public void enter(Player player) { enterMace(player); }
+        @Override public void enter(Player player) {
+            enterFfa(player, id);
+        }
     }
 
     void menu(MinigamesMenu menu) { this.menu = menu; }
@@ -190,11 +214,20 @@ public final class MinigameService implements Listener {
     public int bedwarsPlayerCount() { return bedwars.playerCount(); }
     public int duelPlayerCount() { return duel.playerCount(); }
 
-    public int macePlayerCount() {
+    public int macePlayerCount() { return ffaPlayerCount(MODE_MACE); }
+    public int ffaPlayerCount(String modeId) {
         int count = 0;
-        for (Place place : places.values())
-            if (place == Place.MACE) count++;
+        for (String mode : ffaModeByPlayer.values())
+            if (mode.equals(modeId)) count++;
         return count;
+    }
+    String ffaModeOf(Player player) {
+        return ffaModeByPlayer.getOrDefault(player.getUniqueId(),
+                MODE_MACE);
+    }
+    String ffaDisplay(String modeId) {
+        var mode = config.ffaMode(modeId);
+        return mode == null ? modeId : mode.display();
     }
     public boolean inProfile(Player player) {
         return isProfileWorld(player.getWorld().getName());
@@ -226,7 +259,7 @@ public final class MinigameService implements Listener {
             duel.leave(player, true);
             return;
         }
-        if (place == Place.MACE
+        if (place == Place.FFA
                 || (inProfile(player) && !inLobbyWorld(player))) {
             backToLobby(player);
             return;
@@ -239,10 +272,20 @@ public final class MinigameService implements Listener {
         enterContext(player, Place.LOBBY);
     }
 
+    /** NPC/menu entry: Solo/Duplas/Trios selector (old process);
+     *  a named arena/group joins directly. */
     public void enterBedwars(Player player, String arenaId) {
         duel.leaveQueue(player);
-        if (placeOf(player) == Place.DUEL) {
-            player.sendMessage(lang.tr("duel.busy-self"));
+        if (placeOf(player) == Place.DUEL
+                || placeOf(player) == Place.FFA) {
+            player.sendMessage(lang.tr("bedwars.busy-self"));
+            return;
+        }
+        if (arenaId == null || arenaId.isBlank()) {
+            ensureInside(player, () -> {
+                if (menu != null) menu.openBedwars(player);
+                else bedwars.join(player, null);
+            });
             return;
         }
         ensureInside(player, () -> bedwars.join(player, arenaId));
@@ -250,7 +293,10 @@ public final class MinigameService implements Listener {
 
     public void enterDuel(Player player) {
         bedwars.leaveQueue(player);
-        ensureInside(player, () -> duel.openSelector(player));
+        ensureInside(player, () -> {
+            if (menu != null) menu.openDuelModes(player);
+            else duel.openSelector(player, MODE_MACE);
+        });
     }
 
     /**
@@ -267,6 +313,10 @@ public final class MinigameService implements Listener {
     }
 
     public void enterMace(Player player) {
+        enterFfa(player, MODE_MACE);
+    }
+
+    public void enterFfa(Player player, String modeId) {
         bedwars.leaveQueue(player);
         duel.leaveQueue(player);
         if (placeOf(player) == Place.BEDWARS
@@ -274,16 +324,17 @@ public final class MinigameService implements Listener {
             player.sendMessage(lang.tr("bedwars.busy-self"));
             return;
         }
-        if (places.get(player.getUniqueId()) == Place.MACE
+        if (places.get(player.getUniqueId()) == Place.FFA
+                && modeId.equals(ffaModeOf(player))
                 && inArenaWorld(player)) {
             player.sendMessage(lang.tr("lobby.already"));
             return;
         }
         if (inProfile(player) && hasSession(player)) {
-            startMace(player);
+            startFfa(player, modeId);
             return;
         }
-        enterContext(player, Place.MACE);
+        enterContext(player, Place.FFA, modeId, null);
     }
 
     private boolean hasSession(Player player) {
@@ -293,23 +344,33 @@ public final class MinigameService implements Listener {
     }
 
     private void enterContext(Player player, Place target) {
-        enterContext(player, target, null);
+        enterContext(player, target, MODE_LOBBY, null);
     }
 
     private void enterContext(Player player, Place target,
                               Runnable onArrival) {
+        enterContext(player, target, MODE_LOBBY, onArrival);
+    }
+
+    private void enterContext(Player player, Place target,
+                              String modeId, Runnable onArrival) {
         ContextSessionApi sessions = context.sessions();
         if (sessions == null || context.presence() == null) {
             player.sendMessage(lang.tr("lobby.unavailable"));
             return;
         }
         ensureWorlds();
-        String modeId = target == Place.MACE ? MODE_MACE : MODE_LOBBY;
+        // Gate: entry world must really exist (provisioned pack or
+        // owner world); never fabricate lobby2 to enter.
+        if (ensureWorld(config.lobbyWorld()) == null) {
+            player.sendMessage(lang.tr("lobby.world-unavailable"));
+            return;
+        }
         var result = sessions.enterContext(player, PROFILE_ID, modeId);
         switch (result) {
             case STARTED, ALREADY_INSIDE -> {
                 pending.put(player.getUniqueId(),
-                        new Pending(target, onArrival));
+                        new Pending(target, modeId, onArrival));
                 awaitArrival(player, target, 40);
             }
             case SESSION_OPEN ->
@@ -332,7 +393,7 @@ public final class MinigameService implements Listener {
                 if (placeOf(player) == null)
                     places.put(player.getUniqueId(), Place.LOBBY);
                 waiting.onArrival().run();
-            } else if (target == Place.MACE) startMace(player);
+            } else if (target == Place.FFA) startFfa(player, waiting.modeId());
             else {
                 applyLobby(player);
                 player.sendMessage(lang.tr("lobby.entered"));
@@ -387,7 +448,7 @@ public final class MinigameService implements Listener {
             duel.leave(player, true);
             return;
         }
-        if (place == Place.MACE) {
+        if (place == Place.FFA) {
             backToLobby(player);
             player.sendMessage(lang.tr("leave.lobby"));
             return;
@@ -396,7 +457,7 @@ public final class MinigameService implements Listener {
     }
 
     void backToLobby(Player player) {
-        World lobby = ensureWorld(config.lobbyWorld(), true);
+        World lobby = ensureWorld(config.lobbyWorld());
         if (lobby == null) {
             player.sendMessage(lang.tr("lobby.unavailable"));
             return;
@@ -449,27 +510,26 @@ public final class MinigameService implements Listener {
             return;
         }
         data.clearRejoin(player.getUniqueId());
-        enterMace(player);
+        enterFfa(player, mode);
     }
 
     // ---- lobby / match state ----
 
     void applyLobby(Player player) {
         places.put(player.getUniqueId(), Place.LOBBY);
+        ffaModeByPlayer.remove(player.getUniqueId());
         changeMode(player, MODE_LOBBY);
         clearMinigameInventory(player);
         PlayerInventory inventory = player.getInventory();
-        inventory.setItem(0, lobbyItem(Material.COMPASS, "menu",
+        // Old lobby-items (config.yml): stats head slot 0, arena
+        // selector compass slot 4, leave bed slot 8.
+        inventory.setItem(0, lobbyItem(Material.PLAYER_HEAD, "stats",
+                "lobby.item-stats", "lobby.item-stats-lore"));
+        inventory.setItem(4, lobbyItem(Material.COMPASS, "menu",
                 "lobby.item-menu", "lobby.item-menu-lore"));
-        inventory.setItem(2, lobbyItem(Material.RED_BED, "bedwars",
-                "lobby.item-bedwars", "lobby.item-bedwars-lore"));
-        inventory.setItem(4, lobbyItem(Material.MACE, "mace",
-                "lobby.item-mace", "lobby.item-mace-lore"));
-        inventory.setItem(6, lobbyItem(Material.IRON_SWORD, "duel",
-                "lobby.item-duel", "lobby.item-duel-lore"));
-        inventory.setItem(8, lobbyItem(Material.OAK_DOOR, "leave",
+        inventory.setItem(8, lobbyItem(Material.RED_BED, "leave",
                 "lobby.item-leave", "lobby.item-leave-lore"));
-        inventory.setHeldItemSlot(0);
+        inventory.setHeldItemSlot(4);
         player.setGameMode(GameMode.ADVENTURE);
         heal(player);
         refreshVisuals(player);
@@ -491,73 +551,99 @@ public final class MinigameService implements Listener {
         return stack;
     }
 
-    private void startMace(Player player) {
-        World arena = ensureWorld(config.arenaWorld(), false);
-        Location spawn = arena == null ? null : maceSpawn(arena);
-        if (spawn == null) {
-            player.sendMessage(lang.tr("mace.arena-unavailable"));
+    private void startFfa(Player player, String modeId) {
+        var mode = config.ffaMode(modeId);
+        World arena = ensureWorld(config.arenaWorld());
+        Location spawn = arena == null || mode == null ? null
+                : ffaSpawn(arena, modeId);
+        if (spawn == null || !hasKit(modeId)) {
+            player.sendMessage(lang.tr("ffa.arena-unavailable",
+                    "mode", ffaDisplay(modeId)));
             if (inProfile(player)) backToLobby(player);
             return;
         }
         boolean firstEntry = places.get(player.getUniqueId())
-                != Place.MACE;
-        places.put(player.getUniqueId(), Place.MACE);
+                != Place.FFA
+                || !modeId.equals(ffaModeOf(player));
+        places.put(player.getUniqueId(), Place.FFA);
+        ffaModeByPlayer.put(player.getUniqueId(), modeId);
         if (!player.teleport(spawn)) {
             places.put(player.getUniqueId(), Place.LOBBY);
-            player.sendMessage(lang.tr("mace.arena-unavailable"));
+            ffaModeByPlayer.remove(player.getUniqueId());
+            player.sendMessage(lang.tr("ffa.arena-unavailable",
+                    "mode", ffaDisplay(modeId)));
             return;
         }
-        changeMode(player, MODE_MACE);
-        applyKit(player);
+        changeMode(player, modeId);
+        applyKit(player, modeId);
         refreshVisuals(player);
         if (firstEntry) {
             data.recordGame(player.getUniqueId());
-            player.sendMessage(lang.tr("mace.entered"));
-            announceJoin(player);
+            player.sendMessage(lang.tr("ffa.entered",
+                    "mode", ffaDisplay(modeId)));
+            announceJoin(player, modeId);
         }
     }
 
-    private void announceJoin(Player player) {
+    private void announceJoin(Player player, String modeId) {
         if (!config.announceJoin()) return;
-        String text = MinigamesLang.plain(lang.tr("mace.announce",
-                "player", player.getName()))
+        String command = switch (modeId) {
+            case MODE_NODEBUFF -> "/minigames nodebuff";
+            case MODE_AXE -> "/minigames axepvp";
+            default -> "/minigames macepvp";
+        };
+        String text = MinigamesLang.plain(lang.tr("ffa.announce",
+                "player", player.getName(),
+                "mode", ffaDisplay(modeId)))
                 .replace("[Entrar]", "").replace("[Join]", "").trim();
         String button = lang.portuguese() ? "[Entrar]" : "[Join]";
         Component message = Component.text(text + " ",
                         NamedTextColor.GRAY)
                 .append(Component.text(button, NamedTextColor.GREEN)
-                        .clickEvent(ClickEvent.runCommand(
-                                "/minigames macepvp")));
+                        .clickEvent(ClickEvent.runCommand(command)));
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            // Match interior does not receive the global announce.
-            if (places.get(viewer.getUniqueId()) == Place.MACE)
+            if (places.get(viewer.getUniqueId()) == Place.FFA)
                 continue;
             viewer.sendMessage(message);
         }
     }
 
-    private void applyKit(Player player) {
+    /** Old kit for the mode (kits.yml seeded/owner); no invented
+     *  fallback kit when it is missing. */
+    boolean hasKit(String modeId) {
+        File file = config.kitFile();
+        if (!file.isFile()) return false;
+        YamlConfiguration kits = YamlConfiguration
+                .loadConfiguration(file);
+        List<?> contents = kits.getList("kits." + modeId
+                + ".contents");
+        return contents != null && !contents.isEmpty();
+    }
+
+    void applyKit(Player player, String modeId) {
         clearMinigameInventory(player);
-        if (!applySavedKit(player)) applyDefaultKit(player);
+        applySavedKit(player, modeId);
         player.setGameMode(GameMode.SURVIVAL);
         heal(player);
         player.setNoDamageTicks(60);
     }
 
-    private boolean applySavedKit(Player player) {
+    boolean applySavedKit(Player player, String modeId) {
         File file = config.kitFile();
         if (!file.isFile()) return false;
-        YamlConfiguration kits = YamlConfiguration.loadConfiguration(file);
-        List<?> contents = kits.getList("kits." + MODE_MACE + ".contents");
+        YamlConfiguration kits = YamlConfiguration
+                .loadConfiguration(file);
+        List<?> contents = kits.getList("kits." + modeId
+                + ".contents");
         if (contents == null || contents.isEmpty()) return false;
         PlayerInventory inventory = player.getInventory();
         inventory.setContents(toItems(contents,
                 inventory.getContents().length));
-        List<?> armor = kits.getList("kits." + MODE_MACE + ".armor");
+        List<?> armor = kits.getList("kits." + modeId + ".armor");
         if (armor != null)
             inventory.setArmorContents(toItems(armor, 4));
         ItemStack offhand = kits.getItemStack(
-                "kits." + MODE_MACE + ".offhand");
+                "kits." + modeId + ".offhand");
         inventory.setItemInOffHand(
                 offhand == null ? null : offhand.clone());
         return true;
@@ -569,30 +655,6 @@ public final class MinigameService implements Listener {
             if (raw.get(i) instanceof ItemStack stack)
                 items[i] = stack.clone();
         return items;
-    }
-
-    private void applyDefaultKit(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        inventory.setHelmet(armor(Material.NETHERITE_HELMET));
-        inventory.setChestplate(armor(Material.NETHERITE_CHESTPLATE));
-        inventory.setLeggings(armor(Material.NETHERITE_LEGGINGS));
-        inventory.setBoots(armor(Material.NETHERITE_BOOTS));
-        ItemStack mace = new ItemStack(Material.MACE);
-        mace.addEnchantment(Enchantment.DENSITY, 2);
-        mace.addEnchantment(Enchantment.UNBREAKING, 3);
-        inventory.setItem(0, mace);
-        inventory.setItem(1, new ItemStack(Material.WIND_CHARGE, 16));
-        inventory.setItem(2, new ItemStack(Material.GOLDEN_APPLE, 8));
-        inventory.setItem(3, new ItemStack(Material.ENDER_PEARL, 4));
-        inventory.setItem(4, new ItemStack(Material.COOKED_BEEF, 16));
-        inventory.setItemInOffHand(new ItemStack(Material.SHIELD));
-    }
-
-    private ItemStack armor(Material material) {
-        ItemStack stack = new ItemStack(material);
-        stack.addEnchantment(Enchantment.PROTECTION, 2);
-        stack.addEnchantment(Enchantment.UNBREAKING, 3);
-        return stack;
     }
 
     void clearMinigameInventory(Player player) {
@@ -655,15 +717,24 @@ public final class MinigameService implements Listener {
                     lang.rawList("en-US", "sidebar.lobby-lines",
                             tokens)));
         } else {
+            String modeId = ffaModeOf(player);
+            String display = ffaDisplay(modeId);
+            String[] ffaTokens = java.util.Arrays.copyOf(tokens,
+                    tokens.length + 2);
+            ffaTokens[tokens.length] = "mode";
+            ffaTokens[tokens.length + 1] = display;
             context.presence().setPresence(player,
-                    PresenceContext.match("macepvp", "MacePvP",
-                            "MacePvP", PresenceTeam.of("ffa", "MacePvP",
+                    PresenceContext.match(modeId.replace("_", ""),
+                            display, display,
+                            PresenceTeam.of("ffa", display,
                                     NamedTextColor.GOLD)));
             context.presence().setSidebar(player, SidebarContent.of(
-                    lang.raw("pt-BR", "sidebar.mace-title", tokens),
-                    lang.raw("en-US", "sidebar.mace-title", tokens),
-                    lang.rawList("pt-BR", "sidebar.mace-lines", tokens),
-                    lang.rawList("en-US", "sidebar.mace-lines", tokens)));
+                    lang.raw("pt-BR", "sidebar.ffa-title", ffaTokens),
+                    lang.raw("en-US", "sidebar.ffa-title", ffaTokens),
+                    lang.rawList("pt-BR", "sidebar.ffa-lines",
+                            ffaTokens),
+                    lang.rawList("en-US", "sidebar.ffa-lines",
+                            ffaTokens)));
         }
         ContextSessionApi sessions = context.sessions();
         if (sessions != null && config.visualLevelBar())
@@ -680,11 +751,13 @@ public final class MinigameService implements Listener {
         if (sessions != null) sessions.clearVisualLevel(player);
     }
 
-    // ---- worlds: reuse existing, create playable default ----
+    // ---- worlds: load existing only, never fabricate ----
 
     void ensureWorlds() {
-        ensureWorld(config.lobbyWorld(), true);
-        ensureWorld(config.arenaWorld(), false);
+        ensureWorld(config.lobbyWorld());
+        ensureWorld(config.arenaWorld());
+        for (ArenaDef def : config.arenas())
+            ensureWorld(def.worldName());
         if (!enginesStarted) {
             enginesStarted = true;
             bedwars.start();
@@ -695,76 +768,21 @@ public final class MinigameService implements Listener {
         }
     }
 
-    /** Loads/creates a world without building a default platform. */
+    /**
+     * Loads a world that already exists on disk (provisioned pack
+     * or owner world, dimension or legacy layout). Absent world =
+     * null and the mode is unavailable PT/EN; no FLAT world, no
+     * platform and no gamerule edits on the owner's world.
+     */
+    World ensureWorld(String name) {
+        World world = Bukkit.getWorld(name);
+        if (world != null) return world;
+        if (!config.worldFolderExists(name)) return null;
+        return new WorldCreator(name).createWorld();
+    }
+
     World ensureWorldRaw(String name) {
-        World world = Bukkit.getWorld(name);
-        if (world != null) {
-            applyGamerules(world, false);
-            return world;
-        }
-        WorldCreator creator = new WorldCreator(name)
-                .type(WorldType.FLAT)
-                .generateStructures(false);
-        world = creator.createWorld();
-        if (world != null) applyGamerules(world, false);
-        return world;
-    }
-
-    World ensureWorld(String name, boolean lobby) {
-        World world = Bukkit.getWorld(name);
-        if (world != null) {
-            applyGamerules(world, lobby);
-            return world;
-        }
-        File folder = new File(Bukkit.getWorldContainer(), name);
-        boolean existed = new File(folder, "level.dat").isFile();
-        WorldCreator creator = new WorldCreator(name)
-                .type(WorldType.FLAT)
-                .generateStructures(false);
-        world = creator.createWorld();
-        if (world == null) return null;
-        applyGamerules(world, lobby);
-        if (!existed) buildDefaultPlatform(world, lobby);
-        return world;
-    }
-
-    private void applyGamerules(World world, boolean lobby) {
-        world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
-        world.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
-        world.setGameRule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
-        world.setGameRule(GameRule.DO_IMMEDIATE_RESPAWN, true);
-        world.setTime(6000L);
-        world.setStorm(false);
-        world.setThundering(false);
-        world.setPVP(!lobby);
-    }
-
-    /** Only for a world we just created; never edits an owner world. */
-    private void buildDefaultPlatform(World world, boolean lobby) {
-        int radius = lobby ? 12 : 24;
-        int y = 64;
-        Material floor = lobby ? Material.STONE_BRICKS
-                : Material.SMOOTH_STONE;
-        for (int x = -radius; x <= radius; x++)
-            for (int z = -radius; z <= radius; z++) {
-                world.getBlockAt(x, y, z).setType(floor, false);
-                if (!lobby && (Math.abs(x) == radius
-                        || Math.abs(z) == radius))
-                    for (int wall = 1; wall <= 3; wall++)
-                        world.getBlockAt(x, y + wall, z)
-                                .setType(Material.GLASS, false);
-            }
-        world.setSpawnLocation(0, y + 1, 0);
-        if (!lobby && config.maceSpawns().isEmpty()) {
-            int[][] offsets = {{-16, -16}, {16, -16}, {-16, 16},
-                    {16, 16}, {0, -18}, {0, 18}, {-18, 0}, {18, 0}};
-            for (int i = 0; i < offsets.length; i++)
-                config.saveMaceSpawn(i + 1, new MinigamesConfig.Point(
-                        offsets[i][0] + 0.5, y + 1, offsets[i][1] + 0.5,
-                        0f, 0f));
-        }
-        context.logger().info("Mundo " + world.getName()
-                + " criado com plataforma padrao jogavel.");
+        return ensureWorld(name);
     }
 
     Location lobbySpawn(World lobby) {
@@ -775,17 +793,53 @@ public final class MinigameService implements Listener {
         return spawn.clone().add(0.5, 0, 0.5);
     }
 
-    Location maceSpawn(World arena) {
-        List<MinigamesConfig.Point> spawns = config.maceSpawns();
-        if (!spawns.isEmpty()) {
-            MinigamesConfig.Point point = spawns.get(
-                    ThreadLocalRandom.current().nextInt(spawns.size()));
-            Location location = new Location(arena, point.x(), point.y(),
-                    point.z(), point.yaw(), point.pitch());
-            return safeSpawn(location);
+    /** Wild arena spawn: shared-spawns offset from the arena
+     *  center (old RochaMinigames config), facing the center.
+     *  Owner-saved Mace spawns still win for MacePvP. */
+    Location ffaSpawn(World arena, String modeId) {
+        if (MODE_MACE.equals(modeId)
+                && !config.maceSpawns().isEmpty()) {
+            MinigamesConfig.Point point = config.maceSpawns().get(
+                    ThreadLocalRandom.current().nextInt(
+                            config.maceSpawns().size()));
+            return safeSpawn(new Location(arena, point.x(), point.y(),
+                    point.z(), point.yaw(), point.pitch()));
         }
-        return safeSpawn(arena.getSpawnLocation().clone().add(0.5, 0,
-                0.5));
+        var mode = config.ffaMode(modeId);
+        var wild = mode == null ? null
+                : config.ffaArena(mode.arenaId());
+        if (wild == null || config.sharedSpawns().isEmpty())
+            return null;
+        MinigamesConfig.Point offset = config.sharedSpawns().get(
+                ThreadLocalRandom.current().nextInt(
+                        config.sharedSpawns().size()));
+        return sharedSpawn(arena, wild, offset);
+    }
+
+    Location sharedSpawn(World arena, MinigamesConfig.FfaArena wild,
+                         MinigamesConfig.Point offset) {
+        double x = wild.center().x() + offset.x() + 0.5;
+        double y = wild.center().y() + offset.y();
+        double z = wild.center().z() + offset.z() + 0.5;
+        float yaw = (float) Math.toDegrees(Math.atan2(
+                -(wild.center().x() + 0.5 - x),
+                wild.center().z() + 0.5 - z));
+        return safeSpawn(new Location(arena, x, y, z, yaw, 0f));
+    }
+
+    /** Mirrored shared spawn for the second duelist (old duel). */
+    Location mirroredSpawn(World arena,
+                           MinigamesConfig.FfaArena wild,
+                           Location base) {
+        double mirrorX = wild.center().x() + 0.5
+                - (base.getX() - (wild.center().x() + 0.5));
+        double mirrorZ = wild.center().z() + 0.5
+                - (base.getZ() - (wild.center().z() + 0.5));
+        float yaw = (float) Math.toDegrees(Math.atan2(
+                -(wild.center().x() + 0.5 - mirrorX),
+                wild.center().z() + 0.5 - mirrorZ));
+        return safeSpawn(new Location(arena, mirrorX, base.getY(),
+                mirrorZ, yaw, 0f));
     }
 
     /** Nudges a spawn up out of blocks; never edits the arena. */
@@ -804,9 +858,13 @@ public final class MinigameService implements Listener {
     // ---- admin setup ----
 
     public void adminSaveKit(Player player) {
+        adminSaveKit(player, MODE_MACE);
+    }
+
+    public void adminSaveKit(Player player, String modeId) {
         File file = new File(context.dataFolder(), "kits.yml");
         YamlConfiguration kits = YamlConfiguration.loadConfiguration(file);
-        String base = "kits." + MODE_MACE;
+        String base = "kits." + modeId;
         kits.set(base + ".contents", Arrays.asList(
                 player.getInventory().getContents()));
         kits.set(base + ".armor", Arrays.asList(
@@ -816,14 +874,15 @@ public final class MinigameService implements Listener {
         try {
             context.dataFolder().mkdirs();
             kits.save(file);
-            player.sendMessage(lang.tr("admin.kit-saved"));
+            player.sendMessage(lang.tr("admin.kit-saved",
+                    "mode", ffaDisplay(modeId)));
         } catch (Exception ex) {
             player.sendMessage(lang.tr("lobby.unavailable"));
         }
     }
 
     public void adminSaveDuelKit(Player player) {
-        duel.adminSaveKit(player);
+        adminSaveKit(player, "duel");
     }
 
     public void adminForceStart(Player player) {
@@ -866,7 +925,7 @@ public final class MinigameService implements Listener {
         Player victim = event.getEntity();
         Place place = places.get(victim.getUniqueId());
         if (place == Place.BEDWARS || place == Place.DUEL) return;
-        if (place != Place.MACE) {
+        if (place != Place.FFA) {
             if (inProfile(victim)) {
                 event.getDrops().clear();
                 event.setDroppedExp(0);
@@ -880,25 +939,27 @@ public final class MinigameService implements Listener {
         var victimStats = data.recordDeath(victim.getUniqueId());
         Player killer = victim.getKiller();
         if (killer != null && !killer.equals(victim)
-                && places.get(killer.getUniqueId()) == Place.MACE) {
+                && places.get(killer.getUniqueId()) == Place.FFA
+                && ffaModeOf(killer).equals(ffaModeOf(victim))) {
             data.recordKill(killer.getUniqueId(), config.killLevelXp());
             ContextSessionApi sessions = context.sessions();
             if (sessions != null && config.killRewardCents() > 0)
                 sessions.rewardMoney(killer.getUniqueId(),
-                        config.killRewardCents(), "macepvp-kill",
+                        config.killRewardCents(), ffaModeOf(victim) + "-kill",
                         PlayerDataStore.killRewardKey(
                                 victim.getUniqueId(),
                                 victimStats.deaths()));
-            killer.sendMessage(lang.tr("mace.kill",
+            killer.sendMessage(lang.tr("ffa.kill",
                     "player", victim.getName(),
                     "coins", Long.toString(
                             config.killRewardCents() / 100),
                     "xp", Integer.toString(config.killLevelXp())));
             refreshVisuals(killer);
-            victim.sendMessage(lang.tr("mace.death",
+            victim.sendMessage(lang.tr("ffa.death",
                     "player", killer.getName()));
         } else {
-            victim.sendMessage(lang.tr("mace.death-generic"));
+            victim.sendMessage(lang.tr("ffa.death-generic", "mode",
+                    ffaDisplay(ffaModeOf(victim))));
         }
         refreshVisuals(victim);
     }
@@ -911,16 +972,18 @@ public final class MinigameService implements Listener {
         if (place == null && !inProfile(player)) return;
         // Respawn stays inside the context: the host never restores
         // survival state in the arena and no snapshot is recaptured.
-        World world = ensureWorld(place == Place.MACE
-                ? config.arenaWorld() : config.lobbyWorld(),
-                place != Place.MACE);
-        if (world != null)
-            event.setRespawnLocation(place == Place.MACE
-                    ? maceSpawn(world) : lobbySpawn(world));
+        World world = ensureWorld(place == Place.FFA
+                ? config.arenaWorld() : config.lobbyWorld());
+        if (world != null) {
+            Location respawn = place == Place.FFA
+                    ? ffaSpawn(world, ffaModeOf(player))
+                    : lobbySpawn(world);
+            if (respawn != null) event.setRespawnLocation(respawn);
+        }
         later(player, 2, () -> {
             if (!player.isOnline()) return;
-            if (places.get(player.getUniqueId()) == Place.MACE) {
-                applyKit(player);
+            if (places.get(player.getUniqueId()) == Place.FFA) {
+                applyKit(player, ffaModeOf(player));
                 refreshVisuals(player);
             } else if (inProfile(player)) {
                 applyLobby(player);
@@ -933,6 +996,7 @@ public final class MinigameService implements Listener {
         Player player = event.getPlayer();
         if (!inProfile(player)) {
             Place was = places.remove(player.getUniqueId());
+            ffaModeByPlayer.remove(player.getUniqueId());
             if (was == Place.BEDWARS) bedwars.detachForSurvival(player);
             if (was == Place.DUEL) duel.leave(player, false);
             if (was != null
@@ -951,13 +1015,15 @@ public final class MinigameService implements Listener {
             Place place = places.get(player.getUniqueId());
             if (place == Place.BEDWARS || place == Place.DUEL) {
                 refreshVisuals(player);
-            } else if (place == Place.MACE
+            } else if (place == Place.FFA
                     && inArenaWorld(player)) {
                 refreshVisuals(player);
             } else if (inLobbyWorld(player)) {
                 applyLobby(player);
             } else if (inArenaWorld(player)) {
-                startMace(player);
+                // Arrived in minigames without a mode (worlds
+                // menu): back to lobby2, NPCs pick the mode.
+                backToLobby(player);
             }
         });
     }
@@ -966,12 +1032,15 @@ public final class MinigameService implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         Place place = places.remove(player.getUniqueId());
+        String ffaMode = ffaModeByPlayer.remove(
+                player.getUniqueId());
         pending.remove(player.getUniqueId());
         if (place == Place.BEDWARS) bedwars.onQuit(player);
         if (place == Place.DUEL) duel.onQuit(player);
-        if (place == Place.MACE
+        if (place == Place.FFA
                 && config.rejoinWindowSeconds() > 0)
-            data.markDisconnectedInMatch(player.getUniqueId(), MODE_MACE,
+            data.markDisconnectedInMatch(player.getUniqueId(),
+                    ffaMode == null ? MODE_MACE : ffaMode,
                     System.currentTimeMillis()
                             + config.rejoinWindowSeconds() * 1000L);
         // Host clears presence on quit and replays the journal on
@@ -1011,13 +1080,15 @@ public final class MinigameService implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (place == Place.MACE
+        if (place == Place.FFA
                 && event.getCause() == EntityDamageEvent.DamageCause.VOID) {
             event.setCancelled(true);
-            World arena = ensureWorld(config.arenaWorld(), false);
-            if (arena != null) {
-                player.teleport(maceSpawn(arena));
-                applyKit(player);
+            World arena = ensureWorld(config.arenaWorld());
+            Location spawn = arena == null ? null
+                    : ffaSpawn(arena, ffaModeOf(player));
+            if (spawn != null) {
+                player.teleport(spawn);
+                applyKit(player, ffaModeOf(player));
             }
         }
     }
@@ -1038,10 +1109,11 @@ public final class MinigameService implements Listener {
                 || attackerPlace == Place.BEDWARS
                 || attackerPlace == Place.DUEL)
             return;
-        boolean victimIn = victimPlace == Place.MACE;
+        boolean victimIn = victimPlace == Place.FFA;
         boolean attackerIn =
-                places.get(attacker.getUniqueId()) == Place.MACE;
-        if ((victimIn || attackerIn) && !(victimIn && attackerIn))
+                places.get(attacker.getUniqueId()) == Place.FFA;
+        if ((victimIn || attackerIn) && !(victimIn && attackerIn
+                && ffaModeOf(victim).equals(ffaModeOf(attacker))))
             event.setCancelled(true);
         if (inProfile(victim) && !victimIn)
             event.setCancelled(true);
@@ -1050,9 +1122,13 @@ public final class MinigameService implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
-        if (places.get(player.getUniqueId()) != Place.MACE
+        if (places.get(player.getUniqueId()) != Place.FFA
                 || event.getTo() == null) return;
-        MinigamesConfig.Bounds bounds = config.maceBounds();
+        var mode = config.ffaMode(ffaModeOf(player));
+        var wild = mode == null ? null
+                : config.ffaArena(mode.arenaId());
+        MinigamesConfig.Bounds bounds = wild == null ? null
+                : wild.bounds();
         if (bounds == null) return;
         long now = System.currentTimeMillis();
         Long last = lastBoundsCheck.get(player.getUniqueId());
@@ -1060,10 +1136,12 @@ public final class MinigameService implements Listener {
         lastBoundsCheck.put(player.getUniqueId(), now);
         Location to = event.getTo();
         if (!bounds.contains(to.getX(), to.getY(), to.getZ())) {
-            World arena = ensureWorld(config.arenaWorld(), false);
-            if (arena != null) {
-                player.teleport(maceSpawn(arena));
-                applyKit(player);
+            World arena = ensureWorld(config.arenaWorld());
+            Location spawn = arena == null ? null
+                    : ffaSpawn(arena, ffaModeOf(player));
+            if (spawn != null) {
+                player.teleport(spawn);
+                applyKit(player, ffaModeOf(player));
             }
         }
     }
@@ -1077,9 +1155,7 @@ public final class MinigameService implements Listener {
         event.setCancelled(true);
         switch (action) {
             case "menu" -> { if (menu != null) menu.open(player); }
-            case "mace" -> enterMace(player);
-            case "bedwars" -> enterBedwars(player, null);
-            case "duel" -> enterDuel(player);
+            case "stats" -> sendStats(player);
             case "leave" -> leaveToSurvival(player);
             default -> { }
         }
@@ -1157,6 +1233,7 @@ public final class MinigameService implements Listener {
             if (player != null) clearVisuals(player);
         }
         places.clear();
+        ffaModeByPlayer.clear();
         pending.clear();
     }
 

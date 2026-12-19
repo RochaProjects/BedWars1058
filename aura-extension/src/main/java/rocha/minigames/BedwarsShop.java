@@ -29,12 +29,13 @@ import java.util.UUID;
  */
 final class BedwarsShop implements Listener {
     enum Kind {
-        WOOL, WOOD, END_STONE, OBSIDIAN, LADDER,
+        WOOL, CLAY, GLASS, WOOD, END_STONE, OBSIDIAN, LADDER,
         STONE_SWORD, IRON_SWORD, DIAMOND_SWORD, KNOCKBACK_STICK,
         CHAINMAIL_ARMOR, IRON_ARMOR, DIAMOND_ARMOR,
         SHEARS, PICKAXE, AXE, BOW, ARROWS,
         GOLDEN_APPLE, ENDER_PEARL, TNT, FIREBALL, WATER_BUCKET,
-        SPEED_POTION, JUMP_POTION
+        SPEED_POTION, JUMP_POTION, INVISIBILITY_POTION,
+        MAGIC_MILK, SPONGE
     }
 
     record ShopItem(Kind kind, String nameKey, int price,
@@ -65,8 +66,13 @@ final class BedwarsShop implements Listener {
     static final List<ShopItem> CATALOG = List.of(
             new ShopItem(Kind.WOOL, "shop.wool", 4,
                     MatchRules.Currency.IRON, Material.WHITE_WOOL),
+            new ShopItem(Kind.CLAY, "shop.clay", 12,
+                    MatchRules.Currency.IRON,
+                    Material.ORANGE_TERRACOTTA),
+            new ShopItem(Kind.GLASS, "shop.glass", 12,
+                    MatchRules.Currency.IRON, Material.GLASS),
             new ShopItem(Kind.WOOD, "shop.wood", 4,
-                    MatchRules.Currency.GOLD, Material.OAK_PLANKS),
+                    MatchRules.Currency.GOLD, Material.OAK_WOOD),
             new ShopItem(Kind.END_STONE, "shop.end-stone", 24,
                     MatchRules.Currency.IRON, Material.END_STONE),
             new ShopItem(Kind.OBSIDIAN, "shop.obsidian", 4,
@@ -81,7 +87,7 @@ final class BedwarsShop implements Listener {
                     MatchRules.Currency.EMERALD,
                     Material.DIAMOND_SWORD),
             new ShopItem(Kind.KNOCKBACK_STICK, "shop.knockback-stick",
-                    5, MatchRules.Currency.GOLD, Material.STICK),
+                    10, MatchRules.Currency.GOLD, Material.STICK),
             new ShopItem(Kind.CHAINMAIL_ARMOR, "shop.chainmail-armor",
                     40, MatchRules.Currency.IRON,
                     Material.CHAINMAIL_CHESTPLATE),
@@ -109,16 +115,23 @@ final class BedwarsShop implements Listener {
                     MatchRules.Currency.GOLD, Material.TNT),
             new ShopItem(Kind.FIREBALL, "shop.fireball", 40,
                     MatchRules.Currency.IRON, Material.FIRE_CHARGE),
-            new ShopItem(Kind.WATER_BUCKET, "shop.water-bucket", 3,
+            new ShopItem(Kind.WATER_BUCKET, "shop.water-bucket", 4,
                     MatchRules.Currency.GOLD, Material.WATER_BUCKET),
             new ShopItem(Kind.SPEED_POTION, "shop.speed-potion", 1,
                     MatchRules.Currency.EMERALD, Material.POTION),
             new ShopItem(Kind.JUMP_POTION, "shop.jump-potion", 1,
-                    MatchRules.Currency.EMERALD, Material.POTION));
+                    MatchRules.Currency.EMERALD, Material.POTION),
+            new ShopItem(Kind.INVISIBILITY_POTION,
+                    "shop.invisibility-potion", 2,
+                    MatchRules.Currency.EMERALD, Material.POTION),
+            new ShopItem(Kind.MAGIC_MILK, "shop.magic-milk", 4,
+                    MatchRules.Currency.GOLD, Material.MILK_BUCKET),
+            new ShopItem(Kind.SPONGE, "shop.sponge", 3,
+                    MatchRules.Currency.GOLD, Material.SPONGE));
 
     static final List<UpgradeDef> UPGRADES = List.of(
             new UpgradeDef(Upgrade.SHARPNESS, "upgrade.sharpness",
-                    Material.IRON_SWORD, new int[] {4}),
+                    Material.IRON_SWORD, new int[] {2, 4}),
             new UpgradeDef(Upgrade.PROTECTION, "upgrade.protection",
                     Material.IRON_CHESTPLATE, new int[] {2, 4, 8, 16}),
             new UpgradeDef(Upgrade.HASTE, "upgrade.haste",
@@ -134,14 +147,34 @@ final class BedwarsShop implements Listener {
     private final MinigamesLang lang;
     private final BedrockForms forms;
     private final Host host;
+    private final List<ShopItem> catalog;
+    private final List<UpgradeDef> upgrades;
 
     BedwarsShop(ExtensionContext context, MinigamesLang lang,
-                BedrockForms forms, Host host) {
+                BedrockForms forms, Host host,
+                MinigamesConfig config) {
         this.context = context;
         this.lang = lang;
         this.forms = forms;
         this.host = host;
+        // Owner prices from the old shop.yml/upgrades2.yml (legacy
+        // file wins over seeded default) override the catalog.
+        this.catalog = CATALOG.stream().map(item -> {
+            var price = config.shopPrices().get(item.kind().name());
+            return price == null ? item : new ShopItem(item.kind(),
+                    item.nameKey(), price.cost(), price.currency(),
+                    item.icon());
+        }).toList();
+        this.upgrades = UPGRADES.stream().map(def -> {
+            int[] costs = config.upgradeCosts()
+                    .get(def.upgrade().name());
+            return costs == null ? def : new UpgradeDef(
+                    def.upgrade(), def.nameKey(), def.icon(), costs);
+        }).toList();
     }
+
+    List<ShopItem> catalog() { return catalog; }
+    List<UpgradeDef> upgrades() { return upgrades; }
 
     static Material currencyMaterial(MatchRules.Currency currency) {
         return switch (currency) {
@@ -229,7 +262,7 @@ final class BedwarsShop implements Listener {
 
     private boolean openShopForm(Player player) {
         List<String> buttons = new ArrayList<>();
-        for (ShopItem item : CATALOG)
+        for (ShopItem item : catalog)
             buttons.add(MinigamesLang.plain(lang.tr(item.nameKey()))
                     + " - " + MinigamesLang.plain(
                             priceLine(item.price(), item.currency())));
@@ -238,8 +271,8 @@ final class BedwarsShop implements Listener {
                 MinigamesLang.plain(lang.tr("shop.title")),
                 MinigamesLang.plain(lang.tr("shop.content")),
                 buttons, index -> runOnPlayerThread(player, () -> {
-                    if (index >= 0 && index < CATALOG.size()) {
-                        buy(player, CATALOG.get(index));
+                    if (index >= 0 && index < catalog.size()) {
+                        buy(player, catalog.get(index));
                         if (host.canShop(player)) openShop(player);
                     }
                 }));
@@ -247,7 +280,7 @@ final class BedwarsShop implements Listener {
 
     private boolean openUpgradesForm(Player player) {
         List<String> buttons = new ArrayList<>();
-        for (UpgradeDef def : UPGRADES) {
+        for (UpgradeDef def : upgrades) {
             int level = host.upgradeLevel(player, def.upgrade());
             int cost = def.cost(level);
             buttons.add(MinigamesLang.plain(lang.tr(def.nameKey()))
@@ -263,8 +296,8 @@ final class BedwarsShop implements Listener {
                 MinigamesLang.plain(lang.tr("upgrade.title")),
                 MinigamesLang.plain(lang.tr("upgrade.content")),
                 buttons, index -> runOnPlayerThread(player, () -> {
-                    if (index >= 0 && index < UPGRADES.size()) {
-                        buyUpgrade(player, UPGRADES.get(index));
+                    if (index >= 0 && index < upgrades.size()) {
+                        buyUpgrade(player, upgrades.get(index));
                         if (host.canShop(player)) openUpgrades(player);
                     }
                 }));
@@ -275,8 +308,8 @@ final class BedwarsShop implements Listener {
         Inventory inventory = Bukkit.createInventory(holder, 54,
                 lang.tr("shop.title"));
         holder.inventory = inventory;
-        for (int i = 0; i < CATALOG.size(); i++) {
-            ShopItem item = CATALOG.get(i);
+        for (int i = 0; i < catalog.size(); i++) {
+            ShopItem item = catalog.get(i);
             Material icon = item.kind() == Kind.WOOL
                     ? host.teamWool(player) : item.icon();
             inventory.setItem(i, display(icon, lang.tr(item.nameKey()),
@@ -293,8 +326,8 @@ final class BedwarsShop implements Listener {
         Inventory inventory = Bukkit.createInventory(holder, 27,
                 lang.tr("upgrade.title"));
         holder.inventory = inventory;
-        for (int i = 0; i < UPGRADES.size(); i++) {
-            UpgradeDef def = UPGRADES.get(i);
+        for (int i = 0; i < upgrades.size(); i++) {
+            UpgradeDef def = upgrades.get(i);
             int level = host.upgradeLevel(player, def.upgrade());
             int cost = def.cost(level);
             List<String> lore = new ArrayList<>();
@@ -377,8 +410,8 @@ final class BedwarsShop implements Listener {
                 return;
             }
             int index = slot - 10;
-            if (index >= 0 && index < UPGRADES.size()) {
-                buyUpgrade(player, UPGRADES.get(index));
+            if (index >= 0 && index < upgrades.size()) {
+                buyUpgrade(player, upgrades.get(index));
                 if (host.canShop(player)) openUpgradesChest(player);
             }
         } else {
@@ -386,8 +419,8 @@ final class BedwarsShop implements Listener {
                 player.closeInventory();
                 return;
             }
-            if (slot >= 0 && slot < CATALOG.size()) {
-                buy(player, CATALOG.get(slot));
+            if (slot >= 0 && slot < catalog.size()) {
+                buy(player, catalog.get(slot));
                 // Refresh prices/wool in place; menu stays open.
                 if (host.canShop(player)
                         && player.getOpenInventory().getTopInventory()
