@@ -599,15 +599,11 @@ public final class MinigamesConfig {
         if (levelDir != null && ProfileWorlds.hasRegionFiles(
                 ProfileWorlds.folder(container, levelDir, worldName)))
             return true;
-        // Container-relative dimension layout (container is the
-        // server root on some layouts, the level folder on others).
-        for (java.nio.file.Path base : java.util.List.of(container,
-                container.resolve("world"))) {
-            if (ProfileWorlds.hasRegionFiles(base.resolve("dimensions")
-                    .resolve("minecraft")
-                    .resolve(Worlds.pathOf(worldName))))
-                return true;
-        }
+        // Container-relative dimension layout fallback.
+        if (ProfileWorlds.hasRegionFiles(container.resolve("dimensions")
+                .resolve("minecraft")
+                .resolve(Worlds.pathOf(worldName))))
+            return true;
         java.io.File legacy = new java.io.File(container.toFile(),
                 Worlds.pathOf(worldName));
         return ProfileWorlds.hasRegionFiles(legacy.toPath())
