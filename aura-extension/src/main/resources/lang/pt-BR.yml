@@ -103,6 +103,7 @@ bedwars:
   event-diamond: "&bGeradores de diamante nivel {tier}!"
   event-emerald: "&aGeradores de esmeralda nivel {tier}!"
   queued: "&eTodas as arenas estao em partida. Voce esta na fila (posicao &f{position}&e)."
+  group-queued: "&eNenhum mapa &f{group} &ecom vaga agora. Voce esta na fila (posicao &f{position}&e) e entra assim que um mapa liberar."
   queue-left: "&eVoce saiu da fila do BedWars."
   joined: "&f{player} &7entrou na fila do BedWars (&f{count}/{max}&7)."
   your-team: "&aSeu time: &f{team}&a. Use a bussola para trocar."

@@ -176,6 +176,9 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
     private final Map<UUID, String> queueGroup = new HashMap<>();
     private Object tickTask;
     private int matchCounter;
+    /** Group entry draw (Solo maps etc.); see ArenaPicker. */
+    private final java.util.random.RandomGenerator random =
+            new java.util.Random();
 
     BedwarsEngine(ExtensionContext context, MinigamesLang lang,
                   MinigamesConfig config, PlayerDataStore data,
@@ -310,13 +313,12 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                     target = match;
             if (target == null
                     && groupMapCount(arenaId) > 0) {
+                // Group entry (Solo/Duplas/Trios): uniform draw
+                // over the group's maps with a free slot, never
+                // the first map in config order. A full/busy map
+                // drops out of the draw and the other takes over.
                 group = groupKey(arenaId);
-                for (Match match : matches.values())
-                    if (groupKey(match.def.group()).equals(group)
-                            && joinable(match)) {
-                        target = match;
-                        break;
-                    }
+                target = drawArena(group);
             }
             if (target == null && group == null) {
                 player.sendMessage(lang.tr("bedwars.arena-unknown",
@@ -329,11 +331,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                 return;
             }
         } else {
-            for (Match match : matches.values())
-                if (joinable(match)) {
-                    target = match;
-                    break;
-                }
+            target = drawArena(null);
         }
         if (target == null) {
             if (!queue.contains(player.getUniqueId()))
@@ -341,14 +339,44 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             if (group != null)
                 queueGroup.put(player.getUniqueId(), group);
             else queueGroup.remove(player.getUniqueId());
-            player.sendMessage(lang.tr("bedwars.queued",
-                    "position", Integer.toString(
-                            queue.indexOf(player.getUniqueId()) + 1)));
+            String position = Integer.toString(
+                    queue.indexOf(player.getUniqueId()) + 1);
+            // No map of the group with a free slot right now: say
+            // so honestly (and stay queued for the next freed map,
+            // which re-enters through this same draw).
+            if (group != null)
+                player.sendMessage(lang.tr("bedwars.group-queued",
+                        "group", groupLabel(group),
+                        "position", position));
+            else
+                player.sendMessage(lang.tr("bedwars.queued",
+                        "position", position));
             return;
         }
         queue.remove(player.getUniqueId());
         queueGroup.remove(player.getUniqueId());
         joinMatch(player, target);
+    }
+
+    /** Uniform draw over the joinable arenas of {@code group}
+     *  (null = any group); null when none can take a player. */
+    private Match drawArena(String group) {
+        List<ArenaPicker.Candidate> candidates = new ArrayList<>();
+        for (Match match : matches.values())
+            candidates.add(new ArenaPicker.Candidate(match.def.id(),
+                    match.def.group(), joinable(match)));
+        return ArenaPicker.pick(candidates, group, random)
+                .map(picked -> matches.get(picked.arenaId()))
+                .orElse(null);
+    }
+
+    private String groupLabel(String group) {
+        return MinigamesLang.plain(lang.tr(switch (group) {
+            case "solo" -> "menu.solo";
+            case "doubles" -> "menu.duplas";
+            case "trios" -> "menu.trios";
+            default -> group;
+        }));
     }
 
     private boolean joinable(Match match) {

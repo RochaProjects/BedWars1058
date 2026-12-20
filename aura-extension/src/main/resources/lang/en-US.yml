@@ -103,6 +103,7 @@ bedwars:
   event-diamond: "&bDiamond generators tier {tier}!"
   event-emerald: "&aEmerald generators tier {tier}!"
   queued: "&eEvery arena is in a match. You are queued (position &f{position}&e)."
+  group-queued: "&eNo &f{group} &emap with a free slot right now. You are queued (position &f{position}&e) and join as soon as a map frees up."
   queue-left: "&eYou left the BedWars queue."
   joined: "&f{player} &7joined the BedWars queue (&f{count}/{max}&7)."
   your-team: "&aYour team: &f{team}&a. Use the compass to switch."
