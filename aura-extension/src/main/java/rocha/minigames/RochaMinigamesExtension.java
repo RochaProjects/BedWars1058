@@ -102,11 +102,19 @@ public final class RochaMinigamesExtension implements AuraExtension {
                 menu.open(player);
             }
         });
+        // Ready means LOADED, not just present on disk: a world
+        // ensureWorlds could not open is reported unavailable.
+        java.util.Set<String> loadedWorlds = new java.util.LinkedHashSet<>();
+        java.util.Set<String> unavailableWorlds =
+                new java.util.LinkedHashSet<>(worlds.unavailable());
+        for (String name : worlds.ready())
+            if (Bukkit.getWorld(name) != null) loadedWorlds.add(name);
+            else unavailableWorlds.add(name);
         context.logger().info("BedWars & Minigames (extensao Lite) "
                 + "carregado: mundos do perfil prontos "
-                + worlds.ready() + (worlds.unavailable().isEmpty()
+                + loadedWorlds + (unavailableWorlds.isEmpty()
                         ? "" : ", indisponiveis "
-                                + worlds.unavailable())
+                                + unavailableWorlds)
                 + "; BedWars (" + config.arenas().size()
                 + " arena(s) reais), FFA Mace/NoDebuff/Axe e duelo "
                 + "nas arenas wild.");

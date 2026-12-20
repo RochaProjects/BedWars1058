@@ -778,7 +778,18 @@ public final class MinigameService implements Listener {
         World world = Bukkit.getWorld(name);
         if (world != null) return world;
         if (!config.worldFolderExists(name)) return null;
-        return new WorldCreator(name).createWorld();
+        try {
+            World loaded = new WorldCreator(name).createWorld();
+            if (loaded == null)
+                context.logger().warning("[mundos] " + name
+                    + " existe no disco mas nao carregou"
+                    + " (exists on disk but did not load).");
+            return loaded;
+        } catch (Throwable failure) {
+            context.logger().warning("[mundos] " + name
+                + " falhou ao carregar / failed to load: " + failure);
+            return null;
+        }
     }
 
     World ensureWorldRaw(String name) {
