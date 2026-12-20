@@ -77,9 +77,9 @@ npcs:
     yaw: 180.0
     pitch: 0.0
     skin:
-      name: higor_rocha1123
-      textureUrl: http://textures.minecraft.net/texture/6e5faad5f343d5da8b02d77af4f5c3ef7426f4eba6c1bca883bd49faea1877fd
-      capeUrl: http://textures.minecraft.net/texture/56c35628fe1c4d59dd52561a3d03bfa4e1a76d397c8b9c476c2f77cb6aebb1df
+      name: Steve
+      textureUrl: ''
+      capeUrl: ''
       slim: false
     text:
       title: '&#FFE406&lN&#FFE82A&lo&#FFEC4D&lD&#FFF071&le&#FFF394&lb&#FFF7B8&lu&#FFFBDB&lf&#FFFFFF&lf'
@@ -109,31 +109,6 @@ npcs:
     text:
       title: '&#00B0F6&lM&#33C0F8&lu&#66D0FA&ln&#99DFFB&ld&#CCEFFD&lo&#FFFFFF&ls'
       description: '&#FFFFFF&lClique para Entrar'
-      useModShortcut: true
-    action:
-      type: comando
-      value: /gui mundos
-    bedrockOnly: false
-    noClick: false
-    noHologram: false
-  model_npc_hive_region_2:
-    id: model_npc_hive_region_2
-    world: world
-    x: -2.5
-    y: 67.0
-    z: -18.5
-    yaw: 180.0
-    pitch: 0.0
-    skin:
-      name: aura-model:aura:npc_hive_region
-      textureUrl: ''
-      capeUrl: ''
-      slim: false
-    model:
-      entity: aura:npc_hive_region
-    text:
-      title: NPC
-      description: Clique para Configurar
       useModShortcut: true
     action:
       type: comando

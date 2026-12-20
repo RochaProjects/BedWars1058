@@ -36,7 +36,7 @@ class MinigamesContractTest {
         assertEquals("rocha-minigames", props.getProperty("id"));
         assertEquals("rocha.minigames.RochaMinigamesExtension",
                 props.getProperty("main"));
-        assertEquals("2.2.3", props.getProperty("version"));
+        assertEquals("2.2.4", props.getProperty("version"));
         assertNotNull(Class.forName(props.getProperty("main")));
         // One format only: no standalone plugin load path in the jar.
         assertNull(getClass().getClassLoader()
