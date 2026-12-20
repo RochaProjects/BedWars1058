@@ -97,6 +97,8 @@ public final class MinigameService implements Listener {
     private boolean enginesStarted;
     private final Map<UUID, Long> lastBoundsCheck =
             new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastLobbyItemClick =
+            new ConcurrentHashMap<>();
     private MinigamesMenu menu;
 
     public MinigameService(ExtensionContext context, MinigamesLang lang,
@@ -230,19 +232,22 @@ public final class MinigameService implements Listener {
         return mode == null ? modeId : mode.display();
     }
     public boolean inProfile(Player player) {
-        return isProfileWorld(player.getWorld().getName());
+        return isProfileWorld(player.getWorld());
+    }
+    boolean isProfileWorld(World world) {
+        return world != null && config.profileWorlds().stream()
+                .anyMatch(name -> Worlds.matches(world, name));
     }
     boolean isProfileWorld(String worldName) {
         return worldName != null && config.profileWorlds().stream()
-                .anyMatch(worldName::equalsIgnoreCase);
+                .anyMatch(name -> Worlds.idOf(name)
+                        .equals(Worlds.idOf(worldName)));
     }
     private boolean inLobbyWorld(Player player) {
-        return player.getWorld().getName()
-                .equalsIgnoreCase(config.lobbyWorld());
+        return Worlds.matches(player.getWorld(), config.lobbyWorld());
     }
     private boolean inArenaWorld(Player player) {
-        return player.getWorld().getName()
-                .equalsIgnoreCase(config.arenaWorld());
+        return Worlds.matches(player.getWorld(), config.arenaWorld());
     }
 
     // ---- entry / exit (host session owns the survival swap) ----
@@ -469,6 +474,14 @@ public final class MinigameService implements Listener {
         }
         applyLobby(player);
         player.sendMessage(lang.tr("leave.lobby"));
+    }
+
+    /** NPC Mundos / /minigames mundos: host worlds menu; picking
+     *  survival/lobby leaves the profile and the host restores
+     *  the survival snapshot on the way out. */
+    public void openWorlds(Player player) {
+        if (!context.openMenu(player, "mundos"))
+            player.sendMessage(lang.tr("lobby.unavailable"));
     }
 
     public void sendStats(Player player) {
@@ -775,11 +788,16 @@ public final class MinigameService implements Listener {
      * platform and no gamerule edits on the owner's world.
      */
     World ensureWorld(String name) {
-        World world = Bukkit.getWorld(name);
+        World world = Worlds.resolve(name);
         if (world != null) return world;
         if (!config.worldFolderExists(name)) return null;
         try {
-            World loaded = new WorldCreator(name).createWorld();
+            // Existing dimension folder only: WorldCreator by path
+            // opens dimensions/minecraft/<path> on Paper 26.1+.
+            World loaded = new WorldCreator(Worlds.pathOf(name))
+                    .createWorld();
+            if (loaded != null && !Worlds.matches(loaded, name))
+                loaded = Worlds.resolve(name);
             if (loaded == null)
                 context.logger().warning("[mundos] " + name
                     + " existe no disco mas nao carregou"
@@ -1011,7 +1029,7 @@ public final class MinigameService implements Listener {
             if (was == Place.BEDWARS) bedwars.detachForSurvival(player);
             if (was == Place.DUEL) duel.leave(player, false);
             if (was != null
-                    || isProfileWorld(event.getFrom().getName()))
+                    || isProfileWorld(event.getFrom()))
                 clearVisuals(player);
             pending.remove(player.getUniqueId());
             return;
@@ -1157,13 +1175,32 @@ public final class MinigameService implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent event) {
+        // Bedrock/Geyser clicks can arrive cancelled, handless or
+        // itemless (same pattern as the Lite menu item).
+        if (event.getHand() != null
+                && event.getHand()
+                    != org.bukkit.inventory.EquipmentSlot.HAND)
+            return;
         Player player = event.getPlayer();
-        if (places.get(player.getUniqueId()) != Place.LOBBY) return;
+        if (!inLobbyWorld(player)) return;
         String action = lobbyAction(event.getItem());
+        if (action == null)
+            action = lobbyAction(player.getInventory()
+                .getItemInMainHand());
         if (action == null) return;
         event.setCancelled(true);
+        long now = System.currentTimeMillis();
+        Long last = lastLobbyItemClick.put(player.getUniqueId(), now);
+        if (last != null && now - last < 400) return;
+        runLobbyAction(player, action);
+    }
+
+    private void runLobbyAction(Player player, String action) {
+        if (places.get(player.getUniqueId()) == null
+                && hasSession(player))
+            places.put(player.getUniqueId(), Place.LOBBY);
         switch (action) {
             case "menu" -> { if (menu != null) menu.open(player); }
             case "stats" -> sendStats(player);
@@ -1182,8 +1219,16 @@ public final class MinigameService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player player
-                && places.get(player.getUniqueId()) == Place.LOBBY)
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!inLobbyWorld(player)) return;
+        String action = lobbyAction(event.getCurrentItem());
+        if (action != null) {
+            event.setCancelled(true);
+            player.closeInventory();
+            runLobbyAction(player, action);
+            return;
+        }
+        if (places.get(player.getUniqueId()) == Place.LOBBY)
             event.setCancelled(true);
     }
 

@@ -108,7 +108,7 @@ public final class RochaMinigamesExtension implements AuraExtension {
         java.util.Set<String> unavailableWorlds =
                 new java.util.LinkedHashSet<>(worlds.unavailable());
         for (String name : worlds.ready())
-            if (Bukkit.getWorld(name) != null) loadedWorlds.add(name);
+            if (Worlds.resolve(name) != null) loadedWorlds.add(name);
             else unavailableWorlds.add(name);
         context.logger().info("BedWars & Minigames (extensao Lite) "
                 + "carregado: mundos do perfil prontos "
@@ -120,14 +120,26 @@ public final class RochaMinigamesExtension implements AuraExtension {
                 + "nas arenas wild.");
     }
 
-    private static List<String> allowedCommands() {
+    /**
+     * Member navigation inside the profile: minigame commands,
+     * worlds menu and the way back out. The old lobby2 never
+     * trapped a member (or OP) without /mundos, /spawn, /menu;
+     * only survival-economy style commands stay gated, and the
+     * host lets OP/admin through regardless.
+     */
+    static List<String> allowedCommands() {
         return List.of("minigames", "mg", "rmg", "bw", "bedwars",
                 "entrar", "join", "reconectar", "rejoin",
                 "menu", "gui", "ajuda", "help", "global", "g",
                 "local", "l", "sair", "leave", "voto", "vote",
                 "aceitar", "recusar", "accept", "decline",
                 "duelo", "duel", "loja", "shop", "melhorias",
-                "upgrades", "time", "team");
+                "upgrades", "time", "team",
+                "mundos", "mundo", "world", "worlds",
+                "spawn", "lobby", "survival", "rtp",
+                "stats", "estatisticas", "statistics",
+                "msg", "tell", "r", "responder", "reply",
+                "party", "grupo", "clan", "cla");
     }
 
     @Override

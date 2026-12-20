@@ -590,25 +590,28 @@ public final class MinigamesConfig {
      *  regions, or legacy folder), or already loaded. A dimension
      *  world has no root level.dat and must still be detected. */
     boolean worldFolderExists(String worldName) {
-        if (org.bukkit.Bukkit.getWorld(worldName) != null) return true;
-        File root = serverRoot();
-        if (root == null) return false;
+        if (Worlds.resolve(worldName) != null) return true;
         java.nio.file.Path container = org.bukkit.Bukkit
                 .getWorldContainer().toPath();
-        java.nio.file.Path levelDir = null;
-        try {
-            Object raw = org.bukkit.Bukkit.getServer().getClass()
-                    .getMethod("getLevelDirectory")
-                    .invoke(org.bukkit.Bukkit.getServer());
-            if (raw instanceof java.nio.file.Path path)
-                levelDir = path;
-        } catch (Throwable ignored) { /* legacy layout */ }
+        // Existing dimension inside the main level, whatever path
+        // Paper reports for the level/dimension folder.
+        java.nio.file.Path levelDir = Worlds.levelRoot();
         if (levelDir != null && ProfileWorlds.hasRegionFiles(
                 ProfileWorlds.folder(container, levelDir, worldName)))
             return true;
-        File legacy = new File(container.toFile(), worldName);
+        // Container-relative dimension layout (container is the
+        // server root on some layouts, the level folder on others).
+        for (java.nio.file.Path base : java.util.List.of(container,
+                container.resolve("world"))) {
+            if (ProfileWorlds.hasRegionFiles(base.resolve("dimensions")
+                    .resolve("minecraft")
+                    .resolve(Worlds.pathOf(worldName))))
+                return true;
+        }
+        java.io.File legacy = new java.io.File(container.toFile(),
+                Worlds.pathOf(worldName));
         return ProfileWorlds.hasRegionFiles(legacy.toPath())
-                || new File(legacy, "level.dat").isFile();
+                || new java.io.File(legacy, "level.dat").isFile();
     }
 
     // ---- profile restoration migration ----

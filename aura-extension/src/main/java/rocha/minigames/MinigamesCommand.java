@@ -67,6 +67,13 @@ public final class MinigamesCommand implements ExtensionCommand {
         String sub = args.get(0).toLowerCase(Locale.ROOT);
         switch (sub) {
             case "menu" -> menu.open(player);
+            case "mundos", "worlds", "mundo", "world" ->
+                    service.openWorlds(player);
+            // Legacy NPC grammar from the old profile.
+            case "modo", "mode" -> {
+                if (args.size() >= 2) enterMode(player, args.get(1));
+                else menu.open(player);
+            }
             case "lobby", "lobby2" -> service.enterLobby(player);
             case "bedwars", "bw" -> service.enterBedwars(player,
                     args.size() >= 2 ? args.get(1) : null);
@@ -212,11 +219,11 @@ public final class MinigamesCommand implements ExtensionCommand {
             List<String> words = new ArrayList<>(pt
                     ? List.of("menu", "lobby", "macepvp", "nodebuff",
                             "axepvp", "bedwars", "duelo", "loja",
-                            "melhorias", "time", "sair", "stats",
+                            "melhorias", "time", "sair", "stats", "mundos",
                             "reconectar", "ajuda")
                     : List.of("menu", "lobby", "macepvp", "nodebuff",
                             "axepvp", "bedwars", "duel", "shop",
-                            "upgrades", "team", "leave", "stats",
+                            "upgrades", "team", "leave", "stats", "worlds",
                             "rejoin", "help"));
             if (MinigameService.isAdmin(player)) words.add("admin");
             return filter(words, last(args));

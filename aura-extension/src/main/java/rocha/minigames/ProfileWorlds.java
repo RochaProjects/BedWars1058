@@ -88,14 +88,10 @@ final class ProfileWorlds {
     }
 
     private static Path levelDirectory() {
-        try {
-            Object raw = Bukkit.getServer().getClass()
-                    .getMethod("getLevelDirectory")
-                    .invoke(Bukkit.getServer());
-            return raw instanceof Path path ? path : null;
-        } catch (Throwable ignored) {
-            return null; // legacy layout
-        }
+        // Normalized: getLevelDirectory may point at a dimension
+        // folder; joining dimensions/ onto it hid every existing
+        // profile world (world/dimensions/minecraft/<name>).
+        return Worlds.levelRoot();
     }
 
     boolean dimensionStorage() { return levelDir != null; }
@@ -107,8 +103,8 @@ final class ProfileWorlds {
 
     static Path folder(Path container, Path levelDir, String name) {
         if (levelDir != null)
-            return levelDir.resolve("dimensions").resolve("minecraft")
-                    .resolve(name);
+            return Worlds.levelRootOf(levelDir).resolve("dimensions")
+                    .resolve("minecraft").resolve(Worlds.pathOf(name));
         return container.resolve(name);
     }
 
@@ -124,7 +120,7 @@ final class ProfileWorlds {
     }
 
     boolean hasWorld(String worldName) {
-        return Bukkit.getWorld(worldName) != null
+        return Worlds.resolve(worldName) != null
                 || hasRegionFiles(existingFolder(worldName));
     }
 
@@ -150,7 +146,7 @@ final class ProfileWorlds {
         Set<String> wanted = new LinkedHashSet<>();
         Set<String> replaceInvented = new LinkedHashSet<>();
         for (String name : PROFILE_WORLDS) {
-            if (Bukkit.getWorld(name) != null) {
+            if (Worlds.resolve(name) != null) {
                 // Loaded world is never touched; an invented one
                 // loaded at boot is replaced on the next boot.
                 ready.add(name);

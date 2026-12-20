@@ -35,6 +35,31 @@ final class DefaultNpcs {
             "axe_pvp", "minigames axepvp",
             "nodebuff", "minigames nodebuff");
 
+    /** Default NPC id -> current command, Mundos included. */
+    static final Map<String, String> COMMAND_BY_ID = Map.of(
+            "bedwars", "minigames bedwars",
+            "macepvp", "minigames macepvp",
+            "axepvp", "minigames axepvp",
+            "nodebuff", "minigames nodebuff",
+            "model_npc_hive_region", "minigames mundos");
+
+    /**
+     * Known-broken actions an installed default may still carry
+     * (legacy migration grammar, bare alias, old gui route).
+     * Only these are repaired; any other owner command stays.
+     */
+    static final Map<String, List<String>> STALE_BY_ID = Map.of(
+            "bedwars", List.of("", "bedwars", "bw", "menu",
+                    "minigames", "rmg"),
+            "macepvp", List.of("", "rmg modo mace_pvp",
+                    "minigames modo mace_pvp", "mace_pvp", "macepvp"),
+            "axepvp", List.of("", "rmg modo axe_pvp",
+                    "minigames modo axe_pvp", "axe_pvp", "axepvp"),
+            "nodebuff", List.of("", "rmg modo nodebuff",
+                    "minigames modo nodebuff", "nodebuff"),
+            "model_npc_hive_region", List.of("", "gui mundos",
+                    "/gui mundos", "mundos"));
+
     static List<NpcApi.Definition> definitions() {
         List<NpcApi.Definition> out = new ArrayList<>();
         try (InputStream input = DefaultNpcs.class.getClassLoader()
@@ -56,7 +81,10 @@ final class DefaultNpcs {
                 if (!"lobby2".equalsIgnoreCase(world)) continue;
                 String actionType = npc.getString("action.type", "")
                         .trim().toLowerCase(Locale.ROOT);
-                String command = ACTION_COMMANDS.get(actionType);
+                String command = COMMAND_BY_ID.get(
+                        npc.getString("id", id));
+                if (command == null)
+                    command = ACTION_COMMANDS.get(actionType);
                 if (command == null)
                     command = npc.getString("action.value", "");
                 out.add(new NpcApi.Definition(
@@ -102,7 +130,20 @@ final class DefaultNpcs {
             else if (result == NpcApi.Result.REFUSED)
                 context.logger().warning("[npc] NPC padrao recusado: "
                         + definition.id() + ".");
-            // ALREADY_EXISTS: owner copy preserved, no duplicate.
+            else if (result == NpcApi.Result.ALREADY_EXISTS) {
+                // Installed/migrated default: repair only a known
+                // stale action to the current command; position,
+                // skin, title and owner commands are preserved.
+                String command = COMMAND_BY_ID.get(definition.id());
+                List<String> stale = STALE_BY_ID.get(definition.id());
+                if (command != null && stale != null
+                        && api.repairClickCommand(definition.id(),
+                                stale, command))
+                    context.logger().info("[npc] NPC padrao "
+                            + definition.id()
+                            + ": acao reparada para '" + command
+                            + "'.");
+            }
         }
     }
 

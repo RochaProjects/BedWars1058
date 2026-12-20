@@ -769,7 +769,7 @@ final class DuelEngine implements Listener {
         Player player = event.getPlayer();
         Duel duel = byPlayer.get(player.getUniqueId());
         if (duel == null) return;
-        World world = Bukkit.getWorld(duel.arena.worldName());
+        World world = Worlds.resolve(duel.arena.worldName());
         if (world != null && !config.sharedSpawns().isEmpty()) {
             Location base = service.sharedSpawn(world,
                     duel.arena.wild(), config.sharedSpawns().get(0));
