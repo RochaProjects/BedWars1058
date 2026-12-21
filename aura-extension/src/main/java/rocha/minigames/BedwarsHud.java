@@ -190,16 +190,6 @@ final class BedwarsHud {
         }
     }
 
-    void clear(Player player) {
-        HudService hud = hud();
-        if (hud == null || player == null) return;
-        try {
-            hud.clear(player);
-        } catch (Throwable failure) {
-            logFailure(failure);
-        }
-    }
-
     /**
      * Toast to the current audience. Never gated on available():
      * without a renderer the host decides the fallback (actionbar),

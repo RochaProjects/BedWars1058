@@ -194,6 +194,13 @@ final class DuelEngine implements Listener {
         return byPlayer.size() + queue.size();
     }
 
+    int playingCount(String kitMode) {
+        int count = 0;
+        for (Duel duel : duels)
+            if (normalizeKit(kitMode).equals(duel.kitMode)) count += 2;
+        return count;
+    }
+
     int queueCount(String kitMode) {
         int count = 0;
         for (String kit : queueKit.values())

@@ -118,6 +118,10 @@ final class LegacyDefaults {
             Map.entry("AXE", "tools-category.category-content.axe"),
             Map.entry("BOW",
                     "ranged-category.category-content.bow1"),
+            Map.entry("BOW2",
+                    "ranged-category.category-content.bow2"),
+            Map.entry("BOW3",
+                    "ranged-category.category-content.bow3"),
             Map.entry("ARROWS",
                     "ranged-category.category-content.arrow"),
             Map.entry("SPEED_POTION",
@@ -139,6 +143,14 @@ final class LegacyDefaults {
                     "utility-category.category-content.magic-milk"),
             Map.entry("SPONGE",
                     "utility-category.category-content.sponge"),
+            Map.entry("BEDBUG",
+                    "utility-category.category-content.bedbug"),
+            Map.entry("DREAM_DEFENDER",
+                    "utility-category.category-content.dream-defender"),
+            Map.entry("BRIDGE_EGG",
+                    "utility-category.category-content.bridge-egg"),
+            Map.entry("TOWER",
+                    "utility-category.category-content.tower"),
             Map.entry("TRACKER",
                     "utility-category.category-content.tracker"));
 
@@ -159,6 +171,21 @@ final class LegacyDefaults {
                     yaml.getString(base + ".currency", ""));
             if (cost >= 0 && currency != null)
                 out.put(entry.getKey(), new Price(cost, currency));
+        }
+        // Tool content tiers 2-4 (owner prices per tier).
+        for (String tool : List.of("PICKAXE", "AXE")) {
+            String base = SHOP_PATHS.get(tool)
+                    + ".content-tiers.tier";
+            for (int tier = 2; tier <= 4; tier++) {
+                String path = base + tier + ".tier-settings";
+                if (!yaml.contains(path + ".cost")) continue;
+                int cost = yaml.getInt(path + ".cost", -1);
+                MatchRules.Currency currency = currency(
+                        yaml.getString(path + ".currency", ""));
+                if (cost >= 0 && currency != null)
+                    out.put(tool + "_" + tier,
+                            new Price(cost, currency));
+            }
         }
         return out;
     }
@@ -185,7 +212,8 @@ final class LegacyDefaults {
                 "PROTECTION", "upgrade-armor",
                 "HASTE", "upgrade-miner",
                 "FORGE", "upgrade-forge",
-                "HEAL_POOL", "upgrade-heal-pool");
+                "HEAL_POOL", "upgrade-heal-pool",
+                "DRAGON", "upgrade-dragon");
         for (var entry : paths.entrySet()) {
             List<Integer> costs = new ArrayList<>();
             for (int tier = 1; tier <= 8; tier++) {
@@ -203,6 +231,26 @@ final class LegacyDefaults {
                         .mapToInt(Integer::intValue).toArray());
         }
         return out;
+    }
+
+    record TrapSettings(int startPrice, int increment, int limit) {}
+
+    /** Trap queue pricing from upgrades2.yml default settings. */
+    static TrapSettings trapSettings(File upgradesFile) {
+        TrapSettings fallback = new TrapSettings(1, 1, 3);
+        if (upgradesFile == null || !upgradesFile.isFile())
+            return fallback;
+        YamlConfiguration yaml = YamlConfiguration
+                .loadConfiguration(upgradesFile);
+        String base = "default-upgrades-settings.";
+        return new TrapSettings(
+                Math.max(0, yaml.getInt(base + "trap-start-price",
+                        fallback.startPrice())),
+                Math.max(0, yaml.getInt(
+                        base + "trap-increment-price",
+                        fallback.increment())),
+                Math.max(1, yaml.getInt(base + "trap-queue-limit",
+                        fallback.limit())));
     }
 
     private static int findCost(YamlConfiguration yaml, String base) {

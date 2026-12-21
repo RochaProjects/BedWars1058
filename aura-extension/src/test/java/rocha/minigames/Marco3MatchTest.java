@@ -150,7 +150,7 @@ class Marco3MatchTest {
         assertTrue(MatchRules.canPay(4, 4));
         assertFalse(MatchRules.canPay(3, 4));
         assertFalse(MatchRules.canPay(10, -1));
-        assertEquals(30, BedwarsShop.CATALOG.size());
+        assertEquals(36, BedwarsShop.CATALOG.size());
         assertEquals(6, BedwarsShop.UPGRADES.size());
         for (var item : BedwarsShop.CATALOG)
             assertTrue(item.price() > 0, item.kind().name());

@@ -9,7 +9,9 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -309,6 +311,38 @@ public final class PlayerDataStore {
                 current.wins(), current.beds(), current.finalKills(),
                 current.duelWins() + (won ? 1 : 0),
                 current.duelLosses() + (won ? 0 : 1)));
+    }
+
+    // ---- quick-buy layout (original shop.yml defaults) ----
+
+    /**
+     * Player quick-buy slots; a player who never customized gets
+     * the shop.yml defaults, a customized layout (even emptied)
+     * is read back exactly.
+     */
+    public Map<Integer, String> quickBuy(UUID playerId) {
+        String base = base(playerId) + ".quick-buy";
+        if (!data.isConfigurationSection(base))
+            return new LinkedHashMap<>(BedwarsShop.QUICK_DEFAULTS);
+        Map<Integer, String> out = new LinkedHashMap<>();
+        for (int slot : BedwarsShop.QUICK_SLOTS) {
+            String id = data.getString(base + "." + slot);
+            if (id != null && !id.isBlank()) out.put(slot, id);
+        }
+        return out;
+    }
+
+    public void setQuickBuy(UUID playerId, int slot, String itemId) {
+        Map<Integer, String> current = quickBuy(playerId);
+        if (itemId == null || itemId.isBlank()) current.remove(slot);
+        else current.put(slot, itemId);
+        String base = base(playerId) + ".quick-buy";
+        data.set(base, null);
+        // Marker so an emptied layout does not fall back to defaults.
+        data.set(base + ".customized", true);
+        for (var entry : current.entrySet())
+            data.set(base + "." + entry.getKey(), entry.getValue());
+        save();
     }
 
     // ---- rejoin window (match state, never survival profile) ----

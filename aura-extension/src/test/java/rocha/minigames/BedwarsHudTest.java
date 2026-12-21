@@ -194,10 +194,17 @@ class BedwarsHudTest {
                 state.values().get("bw_team_red_active"));
         assertEquals(player.getUniqueId(),
                 state.heads().get("bw_team_red_1"));
+        // Leave cycle: hide only the BedWars HUD, never a global
+        // clear that would erase another system's HUD/toasts.
         hud.hide(player);
-        hud.clear(player);
         assertEquals(List.of("bedwars"), context.hud.hides);
-        assertEquals(1, context.hud.clears);
+        assertEquals(0, context.hud.clears);
+        // Re-enter shows again; leaving again hides again.
+        assertTrue(hud.show(player, teams));
+        hud.hide(player);
+        assertEquals(List.of("bedwars", "bedwars"),
+                context.hud.hides);
+        assertEquals(0, context.hud.clears);
     }
 
     // ---- frozen baseline stats ----
@@ -406,7 +413,7 @@ class BedwarsHudTest {
         }
         @Override public String extensionName() { return "test"; }
         @Override public String extensionVersion() {
-            return "2.2.6";
+            return "2.3.0";
         }
         @Override public String authorId() { return "rocha"; }
         @Override public String authorName() { return "Rocha"; }

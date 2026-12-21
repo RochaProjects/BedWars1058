@@ -80,6 +80,10 @@ public final class MinigamesConfig {
     private boolean inventedMarcoSignature;
     private Map<String, LegacyDefaults.Price> shopPrices = Map.of();
     private Map<String, int[]> upgradeCosts = Map.of();
+    private LegacyDefaults.TrapSettings trapSettings =
+            new LegacyDefaults.TrapSettings(1, 1, 3);
+    private String serverIp = "";
+    private String poweredBy = "";
 
     /** FFA mode from the old RochaMinigames config (wild arena). */
     public record FfaMode(String id, String display, String icon,
@@ -538,6 +542,12 @@ public final class MinigamesConfig {
         return shopPrices;
     }
     public Map<String, int[]> upgradeCosts() { return upgradeCosts; }
+    public LegacyDefaults.TrapSettings trapSettings() {
+        return trapSettings;
+    }
+    /** Sidebar identity from the owner's BedWars config.yml. */
+    public String serverIp() { return serverIp; }
+    public String poweredBy() { return poweredBy; }
     public long bedwarsKillRewardCents() {
         return bedwarsKillRewardCents;
     }
@@ -782,6 +792,15 @@ public final class MinigamesConfig {
         File upgrades = LegacyDefaults.preferLegacy(this, context,
                 "upgrades2.yml", "upgrades2.yml");
         upgradeCosts = LegacyDefaults.upgradeCosts(upgrades);
+        trapSettings = LegacyDefaults.trapSettings(upgrades);
+        File bedwarsConfig = LegacyDefaults.preferLegacy(this,
+                context, "config.yml", "config.yml");
+        if (bedwarsConfig != null && bedwarsConfig.isFile()) {
+            YamlConfiguration yaml = YamlConfiguration
+                    .loadConfiguration(bedwarsConfig);
+            serverIp = text(yaml.getString("server-ip"), "");
+            poweredBy = text(yaml.getString("powered-by"), "");
+        }
         if (!shopPrices.isEmpty())
             migrationNotes.add("Precos da loja lidos de "
                     + shop.getName() + " (" + shopPrices.size()

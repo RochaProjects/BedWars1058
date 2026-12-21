@@ -29,6 +29,7 @@ import java.util.List;
  * standalone engine as reference and is untouched.
  */
 public final class RochaMinigamesExtension implements AuraExtension {
+    static final String VERSION = "2.3.0";
     private MinigameService service;
     private MinigamesMenu menu;
 

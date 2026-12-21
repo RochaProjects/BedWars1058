@@ -158,6 +158,18 @@ public final class MinigameService implements Listener {
     int bedwarsGroupMaps(String group) {
         return bedwars.groupMapCount(group);
     }
+    int bedwarsGroupQueue(String group) {
+        return bedwars.groupQueueCount(group);
+    }
+    int bedwarsArenaQueue(String arenaId) {
+        return bedwars.arenaQueueCount(arenaId);
+    }
+    String bedwarsArenaStatus(String arenaId) {
+        return bedwars.arenaStatus(arenaId);
+    }
+    int duelPlayingCount(String kitMode) {
+        return duel.playingCount(kitMode);
+    }
     int duelQueueCount(String kitMode) {
         return duel.queueCount(kitMode);
     }
@@ -429,9 +441,11 @@ public final class MinigameService implements Listener {
         pending.remove(player.getUniqueId());
         // Match state resolves first (elimination/forfeit); the
         // host then restores the exact survival snapshot.
+        hud.hide(player);
         bedwars.detachForSurvival(player);
         duel.leave(player, false);
         var result = sessions.exitContext(player);
+        hud.hide(player);
         if (result == ContextSessionApi.ExitResult.FAILED) {
             player.sendMessage(lang.tr("lobby.unavailable"));
             return;
@@ -592,6 +606,7 @@ public final class MinigameService implements Listener {
                     "mode", ffaDisplay(modeId)));
             return;
         }
+        hud.hide(player);
         changeMode(player, modeId);
         applyKit(player, modeId);
         refreshVisuals(player);
@@ -728,12 +743,8 @@ public final class MinigameService implements Listener {
                     PresenceContext.lobby("minigames", "Minigames",
                             "Minigames")
                             .withLabelKey("presence.context.minigames"));
-            context.presence().setSidebar(player, SidebarContent.of(
-                    lang.raw("pt-BR", "sidebar.lobby-title", tokens),
-                    lang.raw("en-US", "sidebar.lobby-title", tokens),
-                    lang.rawList("pt-BR", "sidebar.lobby-lines", tokens),
-                    lang.rawList("en-US", "sidebar.lobby-lines",
-                            tokens)));
+            context.presence().setSidebar(player, lobbySidebar(
+                    player, stats));
         } else {
             String modeId = ffaModeOf(player);
             String display = ffaDisplay(modeId);
@@ -760,12 +771,80 @@ public final class MinigameService implements Listener {
                     stats.level());
     }
 
+    /**
+     * Original lobby sidebar: level, progress bar, player,
+     * coins, wins, kills, server. Coins come from the host
+     * balance contract; without it the line is omitted rather
+     * than showing an invented number.
+     */
+    private SidebarContent lobbySidebar(Player player,
+            PlayerDataStore.Stats stats) {
+        List<String> pt = new ArrayList<>();
+        List<String> en = new ArrayList<>();
+        String[] tokens = {
+                "level", Integer.toString(stats.level()),
+                "current", Integer.toString(stats.levelXp()),
+                "required", Integer.toString(stats.nextLevelCost()),
+                "player", player.getName(),
+                "wins", Integer.toString(stats.wins()),
+                "kills", Integer.toString(stats.kills())};
+        for (boolean portuguese : new boolean[] {true, false}) {
+            String language = portuguese ? "pt-BR" : "en-US";
+            List<String> lines = portuguese ? pt : en;
+            lines.add(lang.raw(language, "sidebar.lobby-level",
+                    tokens));
+            lines.add("");
+            lines.add(lang.raw(language, "sidebar.lobby-progress",
+                    tokens));
+            lines.add(progressBar(stats.progress()));
+            lines.add("");
+            lines.add("&7" + player.getName());
+            lines.add("");
+            Long balance = hostBalanceCents(player);
+            if (balance != null) {
+                lines.add(lang.raw(language, "sidebar.lobby-coins",
+                        "money", Long.toString(balance / 100)));
+                lines.add("");
+            }
+            lines.add(lang.raw(language, "sidebar.lobby-wins",
+                    tokens));
+            lines.add(lang.raw(language, "sidebar.lobby-kills",
+                    tokens));
+            lines.add("");
+            if (!config.serverIp().isBlank())
+                lines.add(lang.raw(language, "sidebar.server-line",
+                        "serverIp", config.serverIp()));
+        }
+        boolean alt = (System.currentTimeMillis() / 1000) % 2 == 0;
+        String titleKey = alt ? "sidebar.bedwars-title"
+                : "sidebar.bedwars-title-alt";
+        return SidebarContent.of(lang.raw("pt-BR", titleKey),
+                lang.raw("en-US", titleKey), pt, en);
+    }
+
+    static String progressBar(float progress) {
+        int filled = Math.round(Math.max(0f,
+                Math.min(1f, progress)) * 10);
+        return "&a" + "■".repeat(filled) + "&7"
+                + "■".repeat(10 - filled);
+    }
+
+    private Long hostBalanceCents(Player player) {
+        try {
+            ContextSessionApi sessions = context.sessions();
+            return sessions == null ? null
+                    : sessions.balanceCents(player.getUniqueId());
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     void clearVisuals(Player player) {
         if (context.presence() != null) {
             context.presence().clearPresence(player);
             context.presence().clearSidebar(player);
         }
-        hud.clear(player);
+        hud.hide(player);
         ContextSessionApi sessions = context.sessions();
         if (sessions != null) sessions.clearVisualLevel(player);
     }
@@ -1030,6 +1109,7 @@ public final class MinigameService implements Listener {
     public void onWorldChange(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
         if (!inProfile(player)) {
+            hud.hide(player);
             Place was = places.remove(player.getUniqueId());
             ffaModeByPlayer.remove(player.getUniqueId());
             if (was == Place.BEDWARS) bedwars.detachForSurvival(player);
@@ -1070,6 +1150,7 @@ public final class MinigameService implements Listener {
         String ffaMode = ffaModeByPlayer.remove(
                 player.getUniqueId());
         pending.remove(player.getUniqueId());
+        hud.hide(player);
         if (place == Place.BEDWARS) bedwars.onQuit(player);
         if (place == Place.DUEL) duel.onQuit(player);
         if (place == Place.FFA
@@ -1085,6 +1166,10 @@ public final class MinigameService implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        // A BedWars HUD from before the disconnect never survives
+        // a rejoin outside the match; rejoining the match itself
+        // re-shows it through refreshVisuals.
+        if (!bedwars.inMatch(player)) hud.hide(player);
         offerRejoin(player, 12);
     }
 

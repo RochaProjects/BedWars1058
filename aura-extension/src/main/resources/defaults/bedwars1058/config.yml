@@ -86,8 +86,8 @@ countdowns:
   next-event-dragon-spawn: 600
   next-event-game-end: 120
 shout-cmd-cooldown: 30
-server-ip: KingDomBR
-powered-by: KingDom
+server-ip: play.example.com
+powered-by: BedWars1058
 allow-hunger-depletion:
   waiting: false
   ingame: false

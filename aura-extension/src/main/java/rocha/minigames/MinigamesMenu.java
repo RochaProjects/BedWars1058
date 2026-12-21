@@ -29,7 +29,17 @@ import java.util.Map;
 public final class MinigamesMenu implements Listener {
 
     private record Entry(int slot, Material icon, String title,
-                         List<String> lore, String action) {}
+                         List<String> lore, String action,
+                         String bedrockIcon, String subtitle) {
+        Entry(int slot, Material icon, String title,
+              List<String> lore, String action) {
+            this(slot, icon, title, lore, action, "", "");
+        }
+        Entry withForm(String bedrockIcon, String subtitle) {
+            return new Entry(slot, icon, title, lore, action,
+                    bedrockIcon, subtitle);
+        }
+    }
 
     private final ExtensionContext context;
     private final MinigamesLang lang;
@@ -59,20 +69,28 @@ public final class MinigamesMenu implements Listener {
                         lang.tr("menu.bedwars"),
                         lore("menu.bedwars-lore", "players",
                                 service.bedwarsPlayerCount()),
-                        "bedwars"),
+                        "bedwars").withForm(
+                                "textures/items/bed_red.png",
+                                lang.tr("menu.bedwars-subtitle")),
                 new Entry(13, Material.DIAMOND_SWORD,
                         lang.tr("menu.duel"),
                         lore("menu.duel-lore", "players",
                                 service.duelPlayerCount()),
-                        "duel"),
+                        "duel").withForm(
+                                "textures/items/diamond_sword.png",
+                                lang.tr("menu.duel-subtitle")),
                 new Entry(15, Material.IRON_SWORD,
                         lang.tr("menu.ffa"),
                         lore("menu.ffa-lore", "players",
                                 ffaPlayers()),
-                        "ffa"),
+                        "ffa").withForm(
+                                "textures/items/iron_sword.png",
+                                lang.tr("menu.ffa-subtitle")),
                 new Entry(22, Material.OAK_DOOR,
                         lang.tr("menu.leave"),
-                        lore("menu.leave-lore"), "leave"));
+                        lore("menu.leave-lore"), "leave")
+                        .withForm("textures/items/door_wood.png",
+                                lang.tr("menu.leave-subtitle")));
         show(player, "menu.title", "menu.content", entries);
     }
 
@@ -82,7 +100,9 @@ public final class MinigamesMenu implements Listener {
         entries.add(groupEntry(13, "doubles", "menu.duplas"));
         entries.add(groupEntry(16, "trios", "menu.trios"));
         entries.add(new Entry(22, Material.OAK_SIGN,
-                lang.tr("menu.maps"), lore("menu.maps-lore"), "maps"));
+                lang.tr("menu.maps"), lore("menu.maps-lore"), "maps")
+                .withForm("textures/items/sign.png",
+                        lang.tr("menu.maps-subtitle")));
         entries.add(new Entry(18, Material.ARROW,
                 lang.tr("menu.back"), List.of(), "main"));
         entries.add(new Entry(26, Material.OAK_DOOR,
@@ -92,40 +112,82 @@ public final class MinigamesMenu implements Listener {
     }
 
     private Entry groupEntry(int slot, String group, String titleKey) {
+        int maps = service.bedwarsGroupMaps(group);
+        int queue = service.bedwarsGroupQueue(group);
+        int players = service.bedwarsGroupPlayers(group);
         return new Entry(slot, Material.RED_BED, lang.tr(titleKey),
                 lore("menu.group-lore",
-                        "maps", Integer.toString(
-                                service.bedwarsGroupMaps(group)),
-                        "players", Integer.toString(
-                                service.bedwarsGroupPlayers(group))),
-                "bw:" + group);
+                        "maps", Integer.toString(maps),
+                        "queue", Integer.toString(queue),
+                        "players", Integer.toString(players)),
+                "bw:" + group).withForm(
+                        "textures/items/bed_red.png",
+                        MinigamesLang.plain(lang.tr(
+                                "menu.group-lore",
+                                "maps", Integer.toString(maps),
+                                "queue", Integer.toString(queue),
+                                "players",
+                                Integer.toString(players))));
     }
 
     private void openMaps(Player player) {
+        openMaps(player, 0);
+    }
+
+    /** Archive map picker: 7 per page, slots 10-16, oak sign. */
+    private void openMaps(Player player, int page) {
+        List<ArenaDef> arenas = service.bedwarsArenas();
+        int pages = Math.max(1, (arenas.size() + 6) / 7);
+        int safe = Math.max(0, Math.min(page, pages - 1));
         List<Entry> entries = new ArrayList<>();
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22,
-                23, 24, 25};
-        int i = 0;
-        for (ArenaDef def : service.bedwarsArenas()) {
-            if (i >= slots.length) break;
-            entries.add(new Entry(slots[i++], Material.RED_BED,
-                    def.displayName(),
-                    lore("menu.map-lore",
-                            "group", groupLabel(def.group()),
-                            "players", Integer.toString(
-                                    service.bedwars()
-                                            .arenaPlayerCount(def.id()))),
-                    "bwmap:" + def.id()));
+        int from = safe * 7;
+        int to = Math.min(arenas.size(), from + 7);
+        for (int i = from; i < to; i++) {
+            ArenaDef def = arenas.get(i);
+            String status = MinigamesLang.plain(lang.tr(
+                    "menu.status-" + service.bedwarsArenaStatus(
+                            def.id())));
+            String[] tokens = {
+                    "group", groupLabel(def.group()),
+                    "queue", Integer.toString(
+                            service.bedwarsArenaQueue(def.id())),
+                    "players", Integer.toString(
+                            service.bedwars()
+                                    .arenaPlayerCount(def.id())),
+                    "status", status};
+            entries.add(new Entry(10 + (i - from), Material.OAK_SIGN,
+                    "§c" + def.displayName(),
+                    lore("menu.map-lore", tokens),
+                    "bwmap:" + def.id()).withForm(
+                            "textures/items/sign.png",
+                            MinigamesLang.plain(lang.tr(
+                                    "menu.map-lore", tokens))));
         }
         if (entries.isEmpty())
             entries.add(new Entry(13, Material.BARRIER,
                     lang.tr("bedwars.arena-unavailable"),
                     List.of(), "bedwars"));
         entries.add(new Entry(18, Material.ARROW,
-                lang.tr("menu.back"), List.of(), "bedwars"));
+                lang.tr("menu.back"), List.of(), "bedwars")
+                .withForm("textures/ui/arrow_left.png", ""));
+        if (safe > 0)
+            entries.add(new Entry(19, Material.ARROW,
+                    lang.tr("menu.previous"), List.of(),
+                    "maps:" + (safe - 1))
+                    .withForm("textures/ui/arrow_left.png", ""));
+        if (safe + 1 < pages)
+            entries.add(new Entry(25, Material.ARROW,
+                    lang.tr("menu.next"), List.of(),
+                    "maps:" + (safe + 1))
+                    .withForm("textures/items/arrow.png", ""));
         entries.add(new Entry(26, Material.OAK_DOOR,
-                lang.tr("menu.leave"), List.of(), "leave"));
-        show(player, "menu.maps-title", "menu.maps-content", entries);
+                lang.tr("menu.leave"), List.of(), "leave")
+                .withForm("textures/items/door_wood.png",
+                        lang.tr("menu.leave-subtitle")));
+        show(player, lang.tr("menu.maps-title", "page",
+                        Integer.toString(safe + 1), "pages",
+                        Integer.toString(pages)),
+                lang.tr("menu.maps-content"), entries, true);
     }
 
     public void openFfa(Player player) {
@@ -141,19 +203,27 @@ public final class MinigamesMenu implements Listener {
     /** Old FFA/duel mode screens: modes at 10/13/16, back, leave. */
     private List<Entry> modeEntries(boolean duel) {
         List<Entry> entries = new ArrayList<>();
-        int[] slots = {10, 13, 16, 11, 14, 15};
+        int[] slots = {10, 13, 16, 22, 24};
         int i = 0;
         for (var mode : service.config().ffaModes()) {
             if (i >= slots.length) break;
+            int queue = duel
+                    ? service.duelQueueCount(mode.id()) : 0;
             int players = duel
-                    ? service.duelQueueCount(mode.id())
+                    ? service.duelPlayingCount(mode.id())
                     : service.ffaPlayerCount(mode.id());
+            String[] tokens = {"queue", Integer.toString(queue),
+                    "players", Integer.toString(players)};
+            String loreKey = duel ? "menu.duel-mode-lore"
+                    : "menu.mode-lore";
             entries.add(new Entry(slots[i++], icon(mode.icon()),
-                    mode.display(),
-                    lore(duel ? "menu.duel-mode-lore"
-                                    : "menu.mode-lore",
-                            "players", Integer.toString(players)),
-                    (duel ? "duelmode:" : "ffa:") + mode.id()));
+                    mode.display(), lore(loreKey, tokens),
+                    (duel ? "duelmode:" : "ffa:") + mode.id())
+                    .withForm(BedwarsShop.bedrockIcon(
+                                    icon(mode.icon()),
+                                    "textures/items/iron_sword.png"),
+                            MinigamesLang.plain(
+                                    lang.tr(loreKey, tokens))));
         }
         if (entries.isEmpty())
             entries.add(new Entry(13, Material.BARRIER,
@@ -192,7 +262,7 @@ public final class MinigamesMenu implements Listener {
     private List<String> lore(String key, String... tokens) {
         List<String> lines = new ArrayList<>();
         for (String line : lang.tr(key, tokens).split("\n"))
-            if (!line.isBlank() && lines.size() < 2) lines.add(line);
+            if (!line.isBlank() && lines.size() < 5) lines.add(line);
         return lines;
     }
 
@@ -204,15 +274,32 @@ public final class MinigamesMenu implements Listener {
 
     private void show(Player player, String titleKey,
                       String contentKey, List<Entry> entries) {
+        show(player, lang.tr(titleKey), lang.tr(contentKey),
+                entries, false);
+    }
+
+    private void show(Player player, String title, String content,
+                      List<Entry> entries, boolean rawTitle) {
         if (context.isBedrockPlayer(player)) {
             List<String> buttons = new ArrayList<>();
-            for (Entry entry : entries)
-                buttons.add(MinigamesLang.plain(entry.title()));
-            buttons.add(MinigamesLang.plain(lang.tr("menu.close")));
+            List<String> icons = new ArrayList<>();
+            for (Entry entry : entries) {
+                String label = MinigamesLang.plain(entry.title());
+                String subtitle = MinigamesLang.plain(
+                        entry.subtitle());
+                if (!subtitle.isBlank())
+                    label += "\n" + subtitle;
+                buttons.add(label);
+                icons.add(entry.bedrockIcon().isBlank()
+                        ? BedwarsShop.bedrockIcon(entry.icon(),
+                                "textures/items/iron_sword.png")
+                        : entry.bedrockIcon());
+            }
             if (forms.openSimpleForm(player,
-                    MinigamesLang.plain(lang.tr(titleKey)),
-                    MinigamesLang.plain(lang.tr(contentKey)),
-                    buttons, index -> runOnPlayerThread(player, () -> {
+                    MinigamesLang.plain(title),
+                    MinigamesLang.plain(content),
+                    buttons, icons,
+                    index -> runOnPlayerThread(player, () -> {
                         if (index >= 0 && index < entries.size())
                             act(player, entries.get(index).action());
                     })))
@@ -220,12 +307,9 @@ public final class MinigamesMenu implements Listener {
         }
         Holder holder = new Holder();
         Inventory inventory = Bukkit.createInventory(holder, 27,
-                lang.tr(titleKey));
+                title);
         holder.inventory = inventory;
-        ItemStack filler = item(Material.GRAY_STAINED_GLASS_PANE, " ",
-                List.of());
-        for (int slot = 0; slot < inventory.getSize(); slot++)
-            inventory.setItem(slot, filler);
+        // Archive Java menus have no filler panes.
         for (Entry entry : entries) {
             inventory.setItem(entry.slot(),
                     item(entry.icon(), entry.title(), entry.lore()));
@@ -253,6 +337,8 @@ public final class MinigamesMenu implements Listener {
             service.enterBedwars(player, action.substring(3));
         else if (action.startsWith("ffa:"))
             service.enterFfa(player, action.substring(4));
+        else if (action.startsWith("maps:"))
+            openMaps(player, Integer.parseInt(action.substring(5)));
         else if (action.startsWith("duelmode:"))
             service.duel().openSelector(player, action.substring(9));
         else switch (action) {

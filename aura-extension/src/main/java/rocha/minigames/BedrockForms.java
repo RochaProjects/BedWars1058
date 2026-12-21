@@ -32,12 +32,30 @@ public final class BedrockForms {
                 null);
     }
 
+    /** SimpleForm buttons with Bedrock texture-path icons. */
+    public boolean openSimpleForm(Player player, String title,
+                                  String content, List<String> buttons,
+                                  List<String> icons,
+                                  Consumer<Integer> onPick) {
+        return openSimpleForm(player, title, content, buttons, icons,
+                onPick, null);
+    }
+
     /**
      * SimpleForm with a close callback: closing the form without
      * picking runs {@code onClose} (duel invite: close = decline).
      */
     public boolean openSimpleForm(Player player, String title,
                                   String content, List<String> buttons,
+                                  Consumer<Integer> onPick,
+                                  Runnable onClose) {
+        return openSimpleForm(player, title, content, buttons, null,
+                onPick, onClose);
+    }
+
+    public boolean openSimpleForm(Player player, String title,
+                                  String content, List<String> buttons,
+                                  List<String> icons,
                                   Consumer<Integer> onPick,
                                   Runnable onClose) {
         try {
@@ -51,9 +69,27 @@ public final class BedrockForms {
             method(builder, "title", String.class).invoke(builder, title);
             method(builder, "content", String.class)
                     .invoke(builder, content == null ? "" : content);
-            for (String button : buttons)
-                method(builder, "button", String.class)
-                        .invoke(builder, button);
+            for (int i = 0; i < buttons.size(); i++) {
+                String icon = icons == null || i >= icons.size()
+                        ? null : icons.get(i);
+                if (icon == null || icon.isBlank()) {
+                    method(builder, "button", String.class)
+                            .invoke(builder, buttons.get(i));
+                } else {
+                    Class<?> imageClass = Class.forName(
+                            "org.geysermc.cumulus.util.FormImage");
+                    Class<?> typeClass = Class.forName(
+                            "org.geysermc.cumulus.util.FormImage$Type");
+                    Object path = Enum.valueOf(
+                            (Class<Enum>) typeClass, "PATH");
+                    Object image = imageClass.getMethod("of",
+                            typeClass, String.class)
+                            .invoke(null, path, icon);
+                    method(builder, "button", String.class,
+                            imageClass).invoke(builder,
+                                    buttons.get(i), image);
+                }
+            }
             Object handler = consumerProxy(response -> {
                 int clicked = (Integer) method(response,
                         "clickedButtonId").invoke(response);
