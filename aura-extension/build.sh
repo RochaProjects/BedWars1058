@@ -32,4 +32,4 @@ if [ -z "${AURA_API_JAR:-}" ] && [ -d ../../AuraEssentials_Lite/api/src/main/jav
   API_JAR="$PWD/target/aura-api.jar"
 fi
 "$MVN" -Dmaven.repo.local="$MAVEN_REPO_LOCAL" -Daura.api.jar="$API_JAR" test package
-echo "Jar: target/rocha-minigames-2.2.4.jar"
+echo "Jar: target/rocha-minigames-2.2.5.jar"

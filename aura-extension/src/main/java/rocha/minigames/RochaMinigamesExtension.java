@@ -51,6 +51,16 @@ public final class RochaMinigamesExtension implements AuraExtension {
         config.detectArenas();
         PlayerDataStore data = new PlayerDataStore(context, config);
         data.load();
+        // Publish the frozen historical kill/death baseline to
+        // the host: frozen into stats.yml on this version's first
+        // activation, republished unchanged on every boot. New
+        // events are measured by the host itself, never resent
+        // as a growing total.
+        int publishedBaseline = data.publishFrozenBaseline();
+        if (publishedBaseline > 0)
+            context.logger().info("Baseline historico de stats "
+                    + "de minigame publicado ao host: "
+                    + publishedBaseline + " jogador(es).");
         BedrockForms forms = new BedrockForms(context.logger());
         service = new MinigameService(context, lang, config, data,
                 forms);

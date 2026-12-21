@@ -92,6 +92,7 @@ public final class MinigameService implements Listener {
     private record Pending(Place target, String modeId, Runnable onArrival) {}
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private final BedrockForms forms;
+    private final BedwarsHud hud;
     private final BedwarsEngine bedwars;
     private final DuelEngine duel;
     private boolean enginesStarted;
@@ -109,8 +110,9 @@ public final class MinigameService implements Listener {
         this.config = config;
         this.data = data;
         this.forms = forms;
+        this.hud = new BedwarsHud(context, lang);
         this.bedwars = new BedwarsEngine(context, lang, config, data,
-                this, forms);
+                this, forms, hud);
         this.duel = new DuelEngine(context, lang, config, data, this,
                 forms);
         modes.register(new FfaMode(MODE_MACE, "MacePvP",
@@ -531,6 +533,9 @@ public final class MinigameService implements Listener {
     void applyLobby(Player player) {
         places.put(player.getUniqueId(), Place.LOBBY);
         ffaModeByPlayer.remove(player.getUniqueId());
+        // Back in the lobby the match HUD never stays up, whatever
+        // path brought the player here (leave, match end, menu).
+        hud.hide(player);
         changeMode(player, MODE_LOBBY);
         clearMinigameInventory(player);
         PlayerInventory inventory = player.getInventory();
@@ -760,6 +765,7 @@ public final class MinigameService implements Listener {
             context.presence().clearPresence(player);
             context.presence().clearSidebar(player);
         }
+        hud.clear(player);
         ContextSessionApi sessions = context.sessions();
         if (sessions != null) sessions.clearVisualLevel(player);
     }

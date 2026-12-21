@@ -169,6 +169,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
     private final MinigamesConfig config;
     private final PlayerDataStore data;
     private final MinigameService service;
+    private final BedwarsHud hud;
     private final BedwarsShop shop;
     private final Map<String, Match> matches = new LinkedHashMap<>();
     private final Map<UUID, Match> byPlayer = new HashMap<>();
@@ -182,12 +183,14 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
 
     BedwarsEngine(ExtensionContext context, MinigamesLang lang,
                   MinigamesConfig config, PlayerDataStore data,
-                  MinigameService service, BedrockForms forms) {
+                  MinigameService service, BedrockForms forms,
+                  BedwarsHud hud) {
         this.context = context;
         this.lang = lang;
         this.config = config;
         this.data = data;
         this.service = service;
+        this.hud = hud;
         this.shop = new BedwarsShop(context, lang, forms, this, config);
     }
 
@@ -212,6 +215,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                 .scheduler.ScheduledTask task)
             task.cancel();
         for (Match match : matches.values()) {
+            for (Player player : audience(match)) hud.clear(player);
             removeNpcs(match);
             resetArena(match);
         }
@@ -410,7 +414,8 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         player.teleport(location(match.world,
                 match.def.waitingPoint()));
         giveWaitingItems(player);
-        refreshVisuals(player);
+        // Everyone's waiting HUD/sidebar picks up the new member.
+        refreshAllVisuals(match);
         announce(match, "bedwars.joined", "player", player.getName(),
                 "count", Integer.toString(match.members.size()),
                 "max", Integer.toString(match.def.capacity()));
@@ -472,6 +477,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             match.teams.get(member.team).members
                     .remove(player.getUniqueId());
         byPlayer.remove(player.getUniqueId());
+        hud.hide(player);
         service.clearMinigameInventory(player);
     }
 
@@ -479,6 +485,8 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         queue.remove(player.getUniqueId());
         Match match = byPlayer.get(player.getUniqueId());
         if (match == null) return;
+        // Offline now; rejoin re-shows via refreshVisuals.
+        hud.hide(player);
         Member member = match.members.get(player.getUniqueId());
         if (match.state != State.RUNNING || member == null
                 || member.spectator) {
@@ -601,8 +609,16 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             applyKit(player, match, member);
             refreshVisuals(player);
         }
-        announce(match, "bedwars.started", "arena",
-                displayName(match.def));
+        String arenaName = displayName(match.def);
+        announce(match, "bedwars.started", "arena", arenaName);
+        // One toast at the start; the countdown itself stays in
+        // chat/sidebar so it never spams the toast queue.
+        hud.toastAll(audience(match), "bed", 60,
+                BedwarsHud.PRIORITY_NORMAL, (player, pt) ->
+                        new String[] {arenaName,
+                                hud.text(pt, "bedwars.started",
+                                        "arena", arenaName),
+                                ""});
     }
 
     private void checkWinner(Match match) {
@@ -634,6 +650,22 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         if (winnerTeam >= 0) {
             Team team = match.teams.get(winnerTeam);
             announce(match, "bedwars.winner", "team", teamName(team));
+            hud.toastAll(audience(match), "victory", 100,
+                    BedwarsHud.PRIORITY_CRITICAL, (player, pt) ->
+                            new String[] {hud.text(pt,
+                                    "bedwars.winner", "team",
+                                    hud.teamName(team.def.colorName(),
+                                            pt)),
+                                    team.members.contains(
+                                            player.getUniqueId())
+                                            ? hud.text(pt,
+                                                    "bedwars.victory",
+                                                    "coins",
+                                                    Long.toString(config
+                                                            .bedwarsWinRewardCents()
+                                                            / 100))
+                                            : "",
+                                    ""});
             for (UUID id : team.members) {
                 data.recordBedwarsWin(id, config.bedwarsWinLevelXp());
                 if (sessions != null
@@ -651,6 +683,10 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             }
         } else {
             announce(match, "bedwars.draw");
+            hud.toastAll(audience(match), "victory", 80,
+                    BedwarsHud.PRIORITY_CRITICAL, (player, pt) ->
+                            new String[] {hud.text(pt,
+                                    "bedwars.draw"), "", ""});
         }
         for (Member member : match.members.values()) {
             Player player = Bukkit.getPlayer(member.id);
@@ -671,7 +707,10 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         Match fresh = new Match(newMatchId(match.def), match.def);
         fresh.world = match.world;
         matches.put(match.def.id(), fresh);
-        for (Player player : online) service.backToLobby(player);
+        for (Player player : online) {
+            hud.hide(player);
+            service.backToLobby(player);
+        }
         // Queued players enter the freed arena (same group first)
         // without a manual step.
         List<UUID> waiting = new ArrayList<>(queue);
@@ -777,6 +816,10 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                     removeBedBlocks(match, team);
                 }
             announce(match, "bedwars.beds-broken");
+            hud.toastAll(audience(match), "bed", 80,
+                    BedwarsHud.PRIORITY_IMPORTANT, (player, pt) ->
+                            new String[] {hud.text(pt,
+                                    "bedwars.beds-broken"), "", ""});
         }
         if (match.elapsed >= config.bedwarsMatchLimitMinutes() * 60) {
             List<MatchRules.TeamState> states = new ArrayList<>();
@@ -840,12 +883,24 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                 spawnResource(match, point, Material.EMERALD, 1,
                         emeraldCap);
         // Old next-event announcements at tier starts.
-        if (match.elapsed == 360 || match.elapsed == 1080)
-            announce(match, "bedwars.event-diamond",
-                    "tier", match.elapsed == 360 ? "II" : "III");
-        if (match.elapsed == 720 || match.elapsed == 1440)
-            announce(match, "bedwars.event-emerald",
-                    "tier", match.elapsed == 720 ? "II" : "III");
+        if (match.elapsed == 360 || match.elapsed == 1080) {
+            String tier = match.elapsed == 360 ? "II" : "III";
+            announce(match, "bedwars.event-diamond", "tier", tier);
+            hud.toastAll(audience(match), "diamond", 60,
+                    BedwarsHud.PRIORITY_IMPORTANT, (player, pt) ->
+                            new String[] {hud.text(pt,
+                                    "bedwars.event-diamond",
+                                    "tier", tier), "", ""});
+        }
+        if (match.elapsed == 720 || match.elapsed == 1440) {
+            String tier = match.elapsed == 720 ? "II" : "III";
+            announce(match, "bedwars.event-emerald", "tier", tier);
+            hud.toastAll(audience(match), "emerald", 60,
+                    BedwarsHud.PRIORITY_IMPORTANT, (player, pt) ->
+                            new String[] {hud.text(pt,
+                                    "bedwars.event-emerald",
+                                    "tier", tier), "", ""});
+        }
     }
 
     private void spawnResource(Match match,
@@ -908,6 +963,12 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                         enemy.addPotionEffect(new PotionEffect(
                                 PotionEffectType.SLOWNESS, 100, 1));
                         announceTeam(match, team, "bedwars.trap");
+                        hud.toastAll(teamAudience(match, team),
+                                "warning", 60,
+                                BedwarsHud.PRIORITY_CRITICAL,
+                                (player, pt) -> new String[] {
+                                        hud.text(pt, "bedwars.trap"),
+                                        "", ""});
                         break;
                     }
                 }
@@ -1305,13 +1366,22 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         int level = upgradeLevel(team, upgrade) + 1;
         team.upgrades.put(upgrade, level);
         if (upgrade == BedwarsShop.Upgrade.TRAP) team.trapArmed = true;
+        String upgradeKey = "upgrade." + upgrade.name()
+                .toLowerCase(java.util.Locale.ROOT).replace('_', '-');
         announceTeam(match, team, "upgrade.bought", "player",
                 player.getName(), "upgrade",
-                MinigamesLang.plain(lang.tr(
-                        "upgrade." + upgrade.name().toLowerCase(
-                                java.util.Locale.ROOT)
-                                .replace('_', '-'))),
+                MinigamesLang.plain(lang.tr(upgradeKey)),
                 "level", Integer.toString(level));
+        hud.toastAll(teamAudience(match, team), "upgrade", 60,
+                BedwarsHud.PRIORITY_NORMAL, (viewer, pt) ->
+                        new String[] {hud.text(pt, upgradeKey),
+                                hud.text(pt, "upgrade.bought",
+                                        "player", player.getName(),
+                                        "upgrade",
+                                        hud.text(pt, upgradeKey),
+                                        "level",
+                                        Integer.toString(level)),
+                                ""});
         // Sharpness/protection apply to living members right away.
         for (UUID id : team.members) {
             Player teammate = Bukkit.getPlayer(id);
@@ -1336,9 +1406,14 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
 
     void refreshVisuals(Player player) {
         Match match = byPlayer.get(player.getUniqueId());
-        if (match == null || context.presence() == null) return;
+        if (match == null) return;
         Member member = match.members.get(player.getUniqueId());
         if (member == null) return;
+        // HUD state for every member/spectator (host renders or
+        // ignores); the sidebar below stays the Bedrock/no-HUD
+        // fallback exactly as before.
+        hud.show(player, teamViews(match));
+        if (context.presence() == null) return;
         Team team = match.teams.get(member.team);
         if (member.spectator) {
             context.presence().setPresence(player,
@@ -1440,6 +1515,46 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             Player player = Bukkit.getPlayer(id);
             if (player != null) player.sendMessage(message);
         }
+    }
+
+    /** Online members/spectators: the announce() audience. */
+    private List<Player> audience(Match match) {
+        List<Player> online = new ArrayList<>();
+        for (Member member : match.members.values()) {
+            Player player = Bukkit.getPlayer(member.id);
+            if (player != null) online.add(player);
+        }
+        return online;
+    }
+
+    /** Online team members: the announceTeam() audience. */
+    private List<Player> teamAudience(Match match, Team team) {
+        List<Player> online = new ArrayList<>();
+        for (UUID id : team.members) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) online.add(player);
+        }
+        return online;
+    }
+
+    /**
+     * Real match snapshot for the HUD, keyed by colorName (never
+     * the arena team id: speedway ids are PT). Living members in
+     * stable join order (match.members is insertion-ordered).
+     */
+    private List<BedwarsHud.TeamView> teamViews(Match match) {
+        List<BedwarsHud.TeamView> views = new ArrayList<>();
+        for (int index = 0; index < match.teams.size(); index++) {
+            Team team = match.teams.get(index);
+            List<UUID> alive = new ArrayList<>();
+            for (Member member : match.members.values())
+                if (member.team == index && member.alive
+                        && !member.spectator)
+                    alive.add(member.id);
+            views.add(new BedwarsHud.TeamView(team.def.colorName(),
+                    !team.members.isEmpty(), team.bedAlive, alive));
+        }
+        return views;
     }
 
     Location location(World world, MinigamesConfig.Point point) {
@@ -1697,7 +1812,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         target.members.add(member.id);
         player.sendMessage(lang.tr("bedwars.your-team", "team",
                 teamName(target)));
-        refreshVisuals(player);
+        refreshAllVisuals(match);
     }
 
     private void openTeamChest(Player player, Match match,
@@ -1799,6 +1914,21 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                             : "bedwars.kill",
                     "player", victim.getName(), "killer",
                     killer.getName());
+            // Final kill is the elimination toast (skull); a
+            // regular kill keeps the kill icon. Same audience as
+            // the chat announce, chat itself unchanged.
+            hud.toastAll(audience(match),
+                    finalKill ? "skull" : "kill",
+                    finalKill ? 70 : 50,
+                    finalKill ? BedwarsHud.PRIORITY_IMPORTANT
+                            : BedwarsHud.PRIORITY_NORMAL,
+                    (player, pt) -> new String[] {victim.getName(),
+                            hud.text(pt, finalKill
+                                            ? "bedwars.final-kill"
+                                            : "bedwars.kill",
+                                    "player", victim.getName(),
+                                    "killer", killer.getName()),
+                            ""});
             if (killerMember != null) refreshVisuals(killer);
         } else {
             for (ItemStack stack : currency)
@@ -1807,6 +1937,17 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             announce(match, finalKill ? "bedwars.final-death"
                             : "bedwars.death",
                     "player", victim.getName());
+            hud.toastAll(audience(match),
+                    finalKill ? "skull" : "kill",
+                    finalKill ? 70 : 50,
+                    finalKill ? BedwarsHud.PRIORITY_IMPORTANT
+                            : BedwarsHud.PRIORITY_NORMAL,
+                    (player, pt) -> new String[] {victim.getName(),
+                            hud.text(pt, finalKill
+                                            ? "bedwars.final-death"
+                                            : "bedwars.death",
+                                    "player", victim.getName()),
+                            ""});
         }
         // Sword tier drops one level on death (reference rule).
         if (member.swordTier > 0) member.swordTier--;
@@ -1999,6 +2140,15 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                             player.getUniqueId(), owner.def.id()));
         announce(match, "bedwars.bed-broken", "team",
                 teamName(owner), "player", player.getName());
+        String ownerColor = owner.def.colorName();
+        hud.toastAll(audience(match), "bed", 80,
+                BedwarsHud.PRIORITY_CRITICAL, (viewer, pt) ->
+                        new String[] {hud.teamName(ownerColor, pt),
+                                hud.text(pt, "bedwars.bed-broken",
+                                        "team", hud.teamName(
+                                                ownerColor, pt),
+                                        "player", player.getName()),
+                                ""});
         refreshAllVisuals(match);
     }
 

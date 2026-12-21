@@ -2,6 +2,7 @@ package rocha.minigames;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import rocha.aura.api.extension.ExtensionContext;
+import rocha.aura.api.session.ContextSessionApi;
 
 import java.io.File;
 import java.sql.Connection;
@@ -47,6 +48,7 @@ public final class PlayerDataStore {
     private final MinigamesConfig config;
     private final File file;
     private YamlConfiguration data;
+    private boolean declareFailureLogged;
 
     public PlayerDataStore(ExtensionContext context,
                            MinigamesConfig config) {
@@ -58,6 +60,117 @@ public final class PlayerDataStore {
     public void load() {
         data = YamlConfiguration.loadConfiguration(file);
         importLegacyDatabase();
+    }
+
+    // ---- host baseline (frozen history, published onEnable) ----
+
+    /**
+     * The host contract is a FROZEN historical baseline, not the
+     * current total: the Lite measures new kill/death events by
+     * context itself, so republishing a growing total would
+     * double-count. On the first activation of this version the
+     * current kills/deaths of every stats.yml player are frozen
+     * into stats.yml (players.&lt;uuid&gt;.host-baseline) and that
+     * frozen map is published on every onEnable, unchanged. A
+     * late legacy import only raises the frozen values (see
+     * importGlobalStats), idempotently. Players created after
+     * the freeze have an implicit zero baseline: everything of
+     * theirs is new and the host already counts it.
+     *
+     * <p>Returns how many frozen baselines were published.
+     * Guarded: an older host without the contract must not break
+     * boot or stats recording.
+     */
+    public int publishFrozenBaseline() {
+        if (data == null) return 0;
+        freezeBaselineIfNeeded();
+        var players = data.getConfigurationSection("players");
+        if (players == null) return 0;
+        int published = 0;
+        for (String key : players.getKeys(false)) {
+            UUID playerId = parseUuid(key);
+            if (playerId == null
+                    || !data.isConfigurationSection(
+                            base(playerId) + ".host-baseline"))
+                continue;
+            publishBaseline(playerId,
+                    baselineKills(playerId),
+                    baselineDeaths(playerId));
+            published++;
+        }
+        return published;
+    }
+
+    private void publishBaseline(UUID playerId, int kills,
+                                 int deaths) {
+        try {
+            ContextSessionApi sessions = context.sessions();
+            if (sessions == null) return;
+            sessions.reportMinigameStats(playerId, kills, deaths);
+        } catch (Throwable failure) {
+            if (!declareFailureLogged) {
+                declareFailureLogged = true;
+                context.logger().warning("Host sem baseline de "
+                        + "stats de minigame (" + failure
+                        + "); historico segue so no stats.yml.");
+            }
+        }
+    }
+
+    /** First activation only: freeze current totals as baseline. */
+    private void freezeBaselineIfNeeded() {
+        if (baselineFrozen()) return;
+        var players = data.getConfigurationSection("players");
+        if (players != null)
+            for (String key : players.getKeys(false)) {
+                UUID playerId = parseUuid(key);
+                if (playerId == null) continue;
+                Stats stats = stats(playerId);
+                setBaseline(playerId, stats.kills(),
+                        stats.deaths());
+            }
+        data.set("migration.host-baseline-frozen", true);
+        save();
+    }
+
+    private boolean baselineFrozen() {
+        return data.getBoolean("migration.host-baseline-frozen",
+                false);
+    }
+
+    private int baselineKills(UUID playerId) {
+        return Math.max(0, data.getInt(
+                base(playerId) + ".host-baseline.kills", 0));
+    }
+
+    private int baselineDeaths(UUID playerId) {
+        return Math.max(0, data.getInt(
+                base(playerId) + ".host-baseline.deaths", 0));
+    }
+
+    private void setBaseline(UUID playerId, int kills, int deaths) {
+        data.set(base(playerId) + ".host-baseline.kills",
+                Math.max(0, kills));
+        data.set(base(playerId) + ".host-baseline.deaths",
+                Math.max(0, deaths));
+    }
+
+    /**
+     * Late legacy import: the imported history raises the frozen
+     * baseline to at least the legacy totals, never lowers it and
+     * never touches kills/deaths earned after the freeze (the
+     * host counted those by context). Running it again with the
+     * same legacy totals is a no-op. Before the freeze this does
+     * nothing: the freeze itself captures the imported totals.
+     */
+    // Package-private: tested directly (the SQLite import that
+    // calls it needs a driver + legacy folder on a real server).
+    void raiseBaselineFromLegacy(UUID playerId, int legacyKills,
+                                 int legacyDeaths) {
+        if (!baselineFrozen()) return;
+        setBaseline(playerId,
+                Math.max(baselineKills(playerId), legacyKills),
+                Math.max(baselineDeaths(playerId), legacyDeaths));
     }
 
     /** Old levels.yml rankup costs. */
@@ -335,6 +448,11 @@ public final class PlayerDataStore {
                         Math.max(current.wins(), rs.getInt(2)),
                         current.beds(), current.finalKills(),
                         current.duelWins(), current.duelLosses()));
+                // Late import (baseline already frozen): the
+                // legacy history raises the frozen baseline,
+                // idempotently; published on this same onEnable.
+                raiseBaselineFromLegacy(id, rs.getInt(3),
+                        rs.getInt(4));
                 count++;
             }
         } catch (Exception missingTable) {
