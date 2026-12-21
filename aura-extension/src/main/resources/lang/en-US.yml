@@ -106,7 +106,7 @@ bedwars:
   group-queued: "&eNo &f{group} &emap with a free slot right now. You are queued (position &f{position}&e) and join as soon as a map frees up."
   queue-left: "&eYou left the BedWars queue."
   joined: "&f{player} &7joined the BedWars queue (&f{count}/{max}&7)."
-  your-team: "&aYour team: &f{team}&a. Use the compass to switch."
+  your-team: "&aYour team: &f{team}&a. Use the map to switch."
   countdown-start: "&eThe match starts in &f{seconds}s&e."
   countdown: "&eStarting in &f{seconds}s&e..."
   countdown-cancelled: "&cCountdown cancelled: not enough players."
@@ -185,6 +185,12 @@ shop:
   invisibility-potion: "&fInvisibility potion"
   magic-milk: "&fMagic milk"
   sponge: "&fSponge"
+  tracker: "&fTracker compass"
+generator:
+  tier: "&eTier &c{tier}"
+  diamond: "&b&lDiamond"
+  emerald: "&a&lEmerald"
+  timer: "&eSpawns in &c{seconds} &eseconds"
 upgrade:
   title: "&8Team upgrades"
   content: "Upgrades apply to the whole team."

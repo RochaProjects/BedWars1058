@@ -138,7 +138,9 @@ final class LegacyDefaults {
             Map.entry("MAGIC_MILK",
                     "utility-category.category-content.magic-milk"),
             Map.entry("SPONGE",
-                    "utility-category.category-content.sponge"));
+                    "utility-category.category-content.sponge"),
+            Map.entry("TRACKER",
+                    "utility-category.category-content.tracker"));
 
     record Price(int cost, MatchRules.Currency currency) {}
 

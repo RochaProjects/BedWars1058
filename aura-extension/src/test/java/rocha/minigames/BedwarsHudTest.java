@@ -61,24 +61,27 @@ class BedwarsHudTest {
                 true);
         var values = snapshot.values();
         assertEquals("true", values.get("bw_team_blue_active"));
-        assertEquals("&9Azul", values.get("bw_team_blue_name"));
+        assertEquals("§9Azul", values.get("bw_team_blue_name"));
         assertEquals("alive", values.get("bw_team_blue_bed"));
         assertEquals("true", values.get("bw_team_blue_1_active"));
         assertEquals("false", values.get("bw_team_blue_2_active"));
         assertEquals(blue1, snapshot.heads().get("bw_team_blue_1"));
         assertEquals("broken", values.get("bw_team_red_bed"));
-        assertEquals("&cVermelho", values.get("bw_team_red_name"));
+        assertEquals("§cVermelho", values.get("bw_team_red_name"));
         assertEquals(red1, snapshot.heads().get("bw_team_red_1"));
         assertEquals(red2, snapshot.heads().get("bw_team_red_2"));
         assertEquals("false", values.get("bw_team_red_3_active"));
         assertNull(snapshot.heads().get("bw_team_red_3"));
-        // Empty team and colors absent from the arena: inactive,
-        // bed absent, name still declared for a stable layout.
-        assertEquals("false", values.get("bw_team_green_active"));
-        assertEquals("absent", values.get("bw_team_green_bed"));
+        // Every arena team shows, even an empty one: row active
+        // with its bed icon. Only a color the arena does not
+        // have is inactive/absent, name still declared.
+        assertEquals("true", values.get("bw_team_green_active"));
+        assertEquals("alive", values.get("bw_team_green_bed"));
+        assertEquals("false",
+                values.get("bw_team_green_1_active"));
         assertEquals("false", values.get("bw_team_pink_active"));
         assertEquals("absent", values.get("bw_team_pink_bed"));
-        assertEquals("&dRosa", values.get("bw_team_pink_name"));
+        assertEquals("§dRosa", values.get("bw_team_pink_name"));
         for (String color : BedwarsHud.COLORS) {
             assertTrue(values.containsKey(
                     "bw_team_" + color + "_active"), color);
@@ -86,9 +89,9 @@ class BedwarsHudTest {
                     "bw_team_" + color + "_bed"), color);
         }
         var english = BedwarsHud.snapshot(List.of(), false);
-        assertEquals("&cRed",
+        assertEquals("§cRed",
                 english.values().get("bw_team_red_name"));
-        assertEquals("&bAqua",
+        assertEquals("§bAqua",
                 english.values().get("bw_team_aqua_name"));
     }
 
@@ -100,9 +103,9 @@ class BedwarsHudTest {
         var snapshot = BedwarsHud.snapshot(List.of(
                 new BedwarsHud.TeamView("YELLOW", true, false,
                         alive),
-                // Occupied but everyone eliminated: row stays,
-                // no heads, bed broken.
-                new BedwarsHud.TeamView("GRAY", true, false,
+                // Everyone eliminated and gone: row stays with
+                // the broken-bed icon, no heads.
+                new BedwarsHud.TeamView("GRAY", false, false,
                         List.of())),
                 true);
         assertEquals(alive.get(0),
@@ -172,9 +175,9 @@ class BedwarsHudTest {
         Player player = player("Ana", "pt-BR");
         var teams = List.of(new BedwarsHud.TeamView("RED", true,
                 true, List.of(player.getUniqueId())));
-        hud.show(player, teams);
-        assertTrue(context.hud.shows.isEmpty(),
+        assertFalse(hud.show(player, teams),
                 "no renderer: sidebar fallback only");
+        assertTrue(context.hud.shows.isEmpty());
         // Toast still goes out: the host decides the fallback
         // (actionbar), we never duplicate it ourselves.
         hud.toastAll(List.of(player), "kill", 50,
@@ -182,7 +185,8 @@ class BedwarsHudTest {
                 (viewer, pt) -> new String[] {"Ana", "", ""});
         assertEquals(1, context.hud.toasts.size());
         context.hud.available.add(player.getUniqueId());
-        hud.show(player, teams);
+        assertTrue(hud.show(player, teams),
+                "drawn HUD: caller drops the game sidebar");
         assertEquals(1, context.hud.shows.size());
         HudState state = context.hud.shows.get(0);
         assertEquals("bedwars", state.hudId());
@@ -402,7 +406,7 @@ class BedwarsHudTest {
         }
         @Override public String extensionName() { return "test"; }
         @Override public String extensionVersion() {
-            return "2.2.5";
+            return "2.2.6";
         }
         @Override public String authorId() { return "rocha"; }
         @Override public String authorName() { return "Rocha"; }

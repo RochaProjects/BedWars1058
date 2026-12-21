@@ -106,7 +106,7 @@ bedwars:
   group-queued: "&eNenhum mapa &f{group} &ecom vaga agora. Voce esta na fila (posicao &f{position}&e) e entra assim que um mapa liberar."
   queue-left: "&eVoce saiu da fila do BedWars."
   joined: "&f{player} &7entrou na fila do BedWars (&f{count}/{max}&7)."
-  your-team: "&aSeu time: &f{team}&a. Use a bussola para trocar."
+  your-team: "&aSeu time: &f{team}&a. Use o mapa para trocar."
   countdown-start: "&eA partida comeca em &f{seconds}s&e."
   countdown: "&eComecando em &f{seconds}s&e..."
   countdown-cancelled: "&cContagem cancelada: jogadores insuficientes."
@@ -185,6 +185,12 @@ shop:
   invisibility-potion: "&fPocao de invisibilidade"
   magic-milk: "&fLeite magico"
   sponge: "&fEsponja"
+  tracker: "&fBussola rastreadora"
+generator:
+  tier: "&eNivel &c{tier}"
+  diamond: "&b&lDiamante"
+  emerald: "&a&lEsmeralda"
+  timer: "&eGera em &c{seconds} &esegundos."
 upgrade:
   title: "&8Melhorias do time"
   content: "Melhorias valem para o time todo."

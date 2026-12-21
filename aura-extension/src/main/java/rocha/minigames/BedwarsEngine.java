@@ -12,6 +12,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Bed;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.Item;
@@ -34,7 +35,6 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -114,6 +114,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         int armorTier;
         int swordTier;
         boolean shears;
+        boolean tracker;
         int pickTier;
         int axeTier;
         UUID lastAttacker;
@@ -141,6 +142,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         final Set<String> placed = new HashSet<>();
         final Map<String, BlockData> brokenOriginal = new HashMap<>();
         final List<Entity> npcs = new ArrayList<>();
+        final List<GenHolo> genHolos = new ArrayList<>();
         final Map<Integer, Inventory> teamChests = new HashMap<>();
         final Map<UUID, Inventory> enderChests = new HashMap<>();
         int ironTick;
@@ -153,6 +155,33 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             this.def = def;
             for (ArenaDef.TeamDef team : def.teams())
                 teams.add(new Team(team));
+        }
+    }
+
+    /**
+     * Diamond/emerald generator hologram, restored from the master
+     * OreGenerator.HoloGram: tier line, ore name and spawn timer as
+     * invisible marker armor stands above the generator, plus the
+     * rotating ore-block holder below them. Iron/gold team
+     * generators never had one in the master. Text updates in
+     * place and only when the shown value changes.
+     */
+    private static final class GenHolo {
+        final Material ore;
+        ArmorStand tier;
+        ArmorStand name;
+        ArmorStand timer;
+        ArmorStand holder;
+        int lastTier = -1;
+        int lastSeconds = -1;
+        double yaw;
+
+        GenHolo(Material ore) { this.ore = ore; }
+
+        void remove() {
+            for (ArmorStand stand
+                    : new ArmorStand[] {tier, name, timer, holder})
+                if (stand != null && stand.isValid()) stand.remove();
         }
     }
 
@@ -597,6 +626,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         match.startedWith = match.members.size();
         ensureBeds(match);
         spawnNpcs(match);
+        spawnGeneratorHolograms(match);
         for (Member member : match.members.values()) {
             Player player = Bukkit.getPlayer(member.id);
             data.recordGame(member.id);
@@ -882,6 +912,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             for (var point : match.def.emerald())
                 spawnResource(match, point, Material.EMERALD, 1,
                         emeraldCap);
+        updateGeneratorHolograms(match, diamondDelay, emeraldDelay);
         // Old next-event announcements at tier starts.
         if (match.elapsed == 360 || match.elapsed == 1080) {
             String tier = match.elapsed == 360 ? "II" : "III";
@@ -978,6 +1009,9 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
 
     private void updateCompass(Player player, Match match,
                                Member member) {
+        // Only a bought tracker points at the nearest enemy; the
+        // master start kit has no compass at all.
+        if (!member.tracker) return;
         Player nearest = null;
         double best = Double.MAX_VALUE;
         for (Member other : match.members.values()) {
@@ -1056,8 +1090,9 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
             inventory.addItem(tool(member.pickTier, true));
         if (member.axeTier > 0)
             inventory.addItem(tool(member.axeTier, false));
-        inventory.setItem(8, permanent(Material.COMPASS,
-                "bedwars.item-tracker"));
+        if (member.tracker)
+            inventory.setItem(8, permanent(Material.COMPASS,
+                    "bedwars.item-tracker"));
     }
 
     private ItemStack dyedLeather(Material material, Team team) {
@@ -1161,6 +1196,16 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                     return false;
                 }
                 return hasSpace(player);
+            }
+            case TRACKER -> {
+                if (member.tracker) {
+                    player.sendMessage(lang.tr("shop.already-have"));
+                    return false;
+                }
+                ItemStack slot8 = player.getInventory().getItem(8);
+                return slot8 == null
+                        || slot8.getType() == Material.AIR
+                        || hasSpace(player);
             }
             case PICKAXE -> {
                 if (member.pickTier >= 4) {
@@ -1286,6 +1331,15 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                     new ItemStack(Material.MILK_BUCKET));
             case SPONGE -> add(player,
                     new ItemStack(Material.SPONGE));
+            case TRACKER -> {
+                member.tracker = true;
+                ItemStack compass = permanent(Material.COMPASS,
+                        "bedwars.item-tracker");
+                ItemStack slot8 = inventory.getItem(8);
+                if (slot8 == null || slot8.getType() == Material.AIR)
+                    inventory.setItem(8, compass);
+                else add(player, compass);
+            }
         }
     }
 
@@ -1410,8 +1464,11 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         Member member = match.members.get(player.getUniqueId());
         if (member == null) return;
         // HUD state for every member/spectator (host renders or
-        // ignores); the sidebar below stays the Bedrock/no-HUD
-        // fallback exactly as before.
+        // ignores). While the HUD is drawn there is no second
+        // scoreboard: the host suppresses the sidebar slot for
+        // that player. The sidebar content below stays
+        // registered as the fallback, so it returns on its own
+        // when the renderer is absent/disabled or on Bedrock.
         hud.show(player, teamViews(match));
         if (context.presence() == null) return;
         Team team = match.teams.get(member.team);
@@ -1693,6 +1750,126 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         match.npcs.clear();
     }
 
+    private NamespacedKey genHoloKey() {
+        return new NamespacedKey(context.plugin(),
+                "minigames_gen_holo");
+    }
+
+    /**
+     * Spawns the master generator holograms at match start (the
+     * master enables them in GameStartingTask, 3s after start):
+     * diamond/emerald points only, tier/name/timer lines at the
+     * master heights over the generator point (base = block center
+     * +1.3, lines +3.0/+2.7/+2.4, ore-block holder +0.5). Like
+     * the master stands they survive chunk unload; strays from a
+     * crash are cleared by their marker key at the next start and
+     * every stand is removed on arena reset.
+     */
+    private void spawnGeneratorHolograms(Match match) {
+        removeGeneratorHolograms(match);
+        if (match.world == null) return;
+        for (Entity entity : match.world.getEntities())
+            if (entity.getPersistentDataContainer().has(genHoloKey(),
+                    PersistentDataType.STRING))
+                entity.remove();
+        for (var point : match.def.diamond())
+            match.genHolos.add(spawnGenHolo(match, point,
+                    Material.DIAMOND));
+        for (var point : match.def.emerald())
+            match.genHolos.add(spawnGenHolo(match, point,
+                    Material.EMERALD));
+    }
+
+    private GenHolo spawnGenHolo(Match match,
+                                 MinigamesConfig.Point point,
+                                 Material ore) {
+        Location base = new Location(match.world,
+                Math.floor(point.x()) + 0.5, Math.floor(point.y()) + 1.3,
+                Math.floor(point.z()) + 0.5);
+        GenHolo holo = new GenHolo(ore);
+        holo.tier = holoStand(match, base.clone().add(0, 3.0, 0),
+                lang.tr("generator.tier", "tier", "I"));
+        holo.name = holoStand(match, base.clone().add(0, 2.7, 0),
+                lang.tr(ore == Material.DIAMOND
+                        ? "generator.diamond" : "generator.emerald"));
+        holo.timer = holoStand(match, base.clone().add(0, 2.4, 0),
+                lang.tr("generator.timer", "seconds", "0"));
+        holo.holder = holoStand(match, base.clone().add(0, 0.5, 0),
+                null);
+        holo.holder.getEquipment().setHelmet(new ItemStack(
+                ore == Material.DIAMOND ? Material.DIAMOND_BLOCK
+                        : Material.EMERALD_BLOCK));
+        return holo;
+    }
+
+    private ArmorStand holoStand(Match match, Location at,
+                                 String name) {
+        return match.world.spawn(at, ArmorStand.class, stand -> {
+            stand.setGravity(false);
+            stand.setVisible(false);
+            stand.setMarker(true);
+            stand.setArms(false);
+            stand.setBasePlate(false);
+            stand.setCanPickupItems(false);
+            stand.setRemoveWhenFarAway(false);
+            stand.setInvulnerable(true);
+            if (name != null) {
+                stand.setCustomName(name);
+                stand.setCustomNameVisible(true);
+            }
+            stand.getPersistentDataContainer().set(genHoloKey(),
+                    PersistentDataType.STRING, "gen");
+        });
+    }
+
+    private void removeGeneratorHolograms(Match match) {
+        for (GenHolo holo : match.genHolos) holo.remove();
+        match.genHolos.clear();
+    }
+
+    /** Master tier thresholds, same as tickGenerators uses. */
+    static int generatorTier(int elapsed, boolean diamond) {
+        if (diamond)
+            return elapsed >= 1080 ? 3 : elapsed >= 360 ? 2 : 1;
+        return elapsed >= 1440 ? 3 : elapsed >= 720 ? 2 : 1;
+    }
+
+    /** Seconds until the next spawn at this delay (never 0). */
+    static int secondsUntilSpawn(int elapsed, int delay) {
+        if (delay <= 0) return 0;
+        int rest = elapsed % delay;
+        return rest == 0 ? delay : delay - rest;
+    }
+
+    private void updateGeneratorHolograms(Match match,
+                                          int diamondDelay,
+                                          int emeraldDelay) {
+        for (GenHolo holo : match.genHolos) {
+            boolean diamond = holo.ore == Material.DIAMOND;
+            int tier = generatorTier(match.elapsed, diamond);
+            if (tier != holo.lastTier && holo.tier.isValid()) {
+                holo.lastTier = tier;
+                holo.tier.setCustomName(lang.tr("generator.tier",
+                        "tier", tier == 3 ? "III"
+                                : tier == 2 ? "II" : "I"));
+            }
+            int seconds = secondsUntilSpawn(match.elapsed,
+                    diamond ? diamondDelay : emeraldDelay);
+            if (seconds != holo.lastSeconds && holo.timer.isValid()) {
+                holo.lastSeconds = seconds;
+                holo.timer.setCustomName(lang.tr("generator.timer",
+                        "seconds", Integer.toString(seconds)));
+            }
+            // Ore-block holder slowly turns, as the master's
+            // rotation task did (here on the 1s match tick).
+            if (holo.holder.isValid()) {
+                holo.yaw = (holo.yaw + 30) % 360;
+                holo.holder.setHeadPose(new org.bukkit.util
+                        .EulerAngle(0, Math.toRadians(holo.yaw), 0));
+            }
+        }
+    }
+
     /**
      * Arena reset without touching the owner's world beyond what
      * the match changed: placed blocks removed, broken originals
@@ -1701,6 +1878,7 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
      */
     private void resetArena(Match match) {
         removeNpcs(match);
+        removeGeneratorHolograms(match);
         if (match.world != null) {
             for (String key : match.placed) {
                 String[] parts = key.split(",");
@@ -2319,18 +2497,34 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         else if (action.equals("upgrades")) shop.openUpgrades(player);
     }
 
+    /**
+     * Inventories a match player may open: own inventory, the
+     * virtual team/ender chests, the team selector and the
+     * shop/upgrades menus. Everything else (real chests, villager
+     * trade, furnaces...) stays blocked. The shop holder was
+     * missing here, which cancelled the Java shop/upgrades chest
+     * the villager click had just opened; Bedrock forms never hit
+     * this guard, so only Java broke.
+     */
+    static boolean inventoryAllowed(InventoryHolder holder,
+                                    String typeName) {
+        if (holder instanceof ChestHolder
+                || holder instanceof TeamHolder
+                || BedwarsShop.isMenuHolder(holder))
+            return true;
+        return "PLAYER".equals(typeName)
+                || "CRAFTING".equals(typeName);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryOpen(InventoryOpenEvent event) {
         if (!(event.getPlayer() instanceof Player player)) return;
         if (!byPlayer.containsKey(player.getUniqueId())) return;
         InventoryHolder holder = event.getInventory().getHolder();
-        if (holder instanceof ChestHolder
-                || holder instanceof TeamHolder)
+        if (inventoryAllowed(holder,
+                event.getInventory().getType().name()))
             return;
-        InventoryType type = event.getInventory().getType();
-        if (type != InventoryType.PLAYER
-                && type != InventoryType.CRAFTING)
-            event.setCancelled(true);
+        event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

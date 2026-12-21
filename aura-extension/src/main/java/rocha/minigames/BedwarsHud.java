@@ -20,14 +20,18 @@ import java.util.function.BiFunction;
  * back, e.g. actionbar without a renderer). The sidebar stays as
  * the Bedrock/no-HUD fallback, so nothing here is load-bearing:
  * every host call is guarded and a missing/older HUD contract
- * never breaks the match.
+ * never breaks the match. While this HUD is drawn the host
+ * suppresses the game sidebar (one board only); without a
+ * renderer, or on Bedrock, the sidebar comes back on its own.
  *
  * <p>Snapshot keys are by team color (colorName), never by arena
  * team id: speedway teams are azul/vermelho/... with Color BLUE/
  * RED. All eight colors are always declared so the layout is
- * stable; a color with no occupied team is active=false with
- * bed=absent. Slots 1..3 are the living members in stable join
- * order, heads carry their UUIDs.
+ * stable. Every team the arena has is active, occupied or not,
+ * eliminated or not: a team with no bed shows the broken-bed
+ * icon it already had, never disappears. Only a color the arena
+ * does not have is active=false with bed=absent. Slots 1..3 are
+ * the living members in stable join order, heads carry UUIDs.
  */
 final class BedwarsHud {
     static final String HUD_ID = "bedwars";
@@ -36,9 +40,13 @@ final class BedwarsHud {
     static final List<String> COLORS = List.of("red", "blue",
             "green", "yellow", "aqua", "pink", "white", "gray");
 
+    // Section-sign codes, the format the HUD layout itself uses
+    // (pattern "§cVermelho" in the original config). The renderer
+    // only parses §: an "&c" here would draw literally, widening
+    // the name until the first face covers its last letters.
     private static final Map<String, String> COLOR_CODES = Map.of(
-            "red", "&c", "blue", "&9", "green", "&a", "yellow", "&e",
-            "aqua", "&b", "pink", "&d", "white", "&f", "gray", "&7");
+            "red", "§c", "blue", "§9", "green", "§a", "yellow", "§e",
+            "aqua", "§b", "pink", "§d", "white", "§f", "gray", "§7");
 
     // Toast priorities: higher wins the slot when toasts collide.
     static final int PRIORITY_NORMAL = 1;
@@ -84,9 +92,9 @@ final class BedwarsHud {
         };
     }
 
-    /** Colored team name for the viewer's language: "&cVermelho". */
+    /** Colored team name for the viewer's language: "§cVermelho". */
     static String coloredName(String color, boolean portuguese) {
-        return COLOR_CODES.getOrDefault(color, "&f")
+        return COLOR_CODES.getOrDefault(color, "§f")
                 + ArenaDef.teamName(color, portuguese);
     }
 
@@ -108,14 +116,18 @@ final class BedwarsHud {
         Map<String, UUID> heads = new LinkedHashMap<>();
         for (String color : COLORS) {
             TeamView team = byColor.get(color);
-            boolean active = team != null && team.occupied();
+            // Every arena team shows, even empty/eliminated: the
+            // row and its bed icon (broken when the bed is gone)
+            // stay; only a color outside the arena is absent.
+            boolean active = team != null;
             String base = "bw_team_" + color;
             values.put(base + "_active", Boolean.toString(active));
             values.put(base + "_name",
                     coloredName(color, portuguese));
             values.put(base + "_bed", !active ? "absent"
                     : team.bedAlive() ? "alive" : "broken");
-            List<UUID> alive = active && team.aliveMembers() != null
+            List<UUID> alive = active && team.occupied()
+                    && team.aliveMembers() != null
                     ? team.aliveMembers() : List.of();
             for (int slot = 1; slot <= 3; slot++) {
                 boolean filled = slot <= alive.size()
@@ -148,17 +160,23 @@ final class BedwarsHud {
                 + failure + "); BedWars segue com sidebar/chat.");
     }
 
-    /** 1x/s from refreshVisuals for every member/spectator. */
-    void show(Player player, List<TeamView> teams) {
+    /**
+     * 1x/s from refreshVisuals for every member/spectator.
+     * True only when a renderer actually drew the HUD: the
+     * caller then drops the game sidebar (the host suppresses
+     * it too), and false keeps the sidebar as the fallback.
+     */
+    boolean show(Player player, List<TeamView> teams) {
         HudService hud = hud();
-        if (hud == null || player == null) return;
+        if (hud == null || player == null) return false;
         try {
-            if (!hud.available(player)) return;
+            if (!hud.available(player)) return false;
             Snapshot snapshot = snapshot(teams, portuguese(player));
-            hud.show(player, new HudState(HUD_ID, snapshot.values(),
-                    snapshot.heads()));
+            return hud.show(player, new HudState(HUD_ID,
+                    snapshot.values(), snapshot.heads()));
         } catch (Throwable failure) {
             logFailure(failure);
+            return false;
         }
     }
 

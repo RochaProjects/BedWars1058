@@ -35,7 +35,7 @@ final class BedwarsShop implements Listener {
         SHEARS, PICKAXE, AXE, BOW, ARROWS,
         GOLDEN_APPLE, ENDER_PEARL, TNT, FIREBALL, WATER_BUCKET,
         SPEED_POTION, JUMP_POTION, INVISIBILITY_POTION,
-        MAGIC_MILK, SPONGE
+        MAGIC_MILK, SPONGE, TRACKER
     }
 
     record ShopItem(Kind kind, String nameKey, int price,
@@ -127,7 +127,13 @@ final class BedwarsShop implements Listener {
             new ShopItem(Kind.MAGIC_MILK, "shop.magic-milk", 4,
                     MatchRules.Currency.GOLD, Material.MILK_BUCKET),
             new ShopItem(Kind.SPONGE, "shop.sponge", 3,
-                    MatchRules.Currency.GOLD, Material.SPONGE));
+                    MatchRules.Currency.GOLD, Material.SPONGE),
+            // Tracker compass is bought, never a starting item (the
+            // master start kit is wooden sword + leather armor and
+            // its shop.yml has no tracker; an owner shop.yml entry
+            // utility-category...tracker overrides this price).
+            new ShopItem(Kind.TRACKER, "shop.tracker", 2,
+                    MatchRules.Currency.EMERALD, Material.COMPASS));
 
     static final List<UpgradeDef> UPGRADES = List.of(
             new UpgradeDef(Upgrade.SHARPNESS, "upgrade.sharpness",
@@ -221,7 +227,7 @@ final class BedwarsShop implements Listener {
 
     // ---- menus ----
 
-    private static final class Holder implements InventoryHolder {
+    static final class Holder implements InventoryHolder {
         private final UUID owner;
         private final boolean upgrades;
         private Inventory inventory;
@@ -232,6 +238,16 @@ final class BedwarsShop implements Listener {
         }
 
         @Override public Inventory getInventory() { return inventory; }
+    }
+
+    /**
+     * True for this shop's own Java menus. The engine's
+     * InventoryOpen guard must let these through: without it the
+     * guard cancelled the shop/upgrades chest for Java players
+     * while the Bedrock form (no inventory) opened fine.
+     */
+    static boolean isMenuHolder(InventoryHolder holder) {
+        return holder instanceof Holder;
     }
 
     void openShop(Player player) {
