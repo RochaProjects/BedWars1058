@@ -702,10 +702,95 @@ final class BedwarsShop implements Listener {
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(name);
-            if (!lore.isEmpty()) meta.setLore(lore);
+            if (!lore.isEmpty()) meta.setLore(wrapLore(lore));
             stack.setItemMeta(meta);
         }
         return stack;
+    }
+
+    // ---- tooltip width ----
+
+    /** Short lore lines: the shop/upgrades tooltip was as wide
+     *  as its longest description/action line. Every lore line
+     *  is wrapped to this visible width (color codes do not
+     *  count) in display(), so shop, upgrades, traps,
+     *  categories and separators all stay narrow. */
+    static final int LORE_WIDTH = 30;
+
+    static List<String> wrapLore(List<String> lore) {
+        List<String> out = new ArrayList<>();
+        if (lore != null)
+            for (String line : lore) out.addAll(wrapLine(line));
+        return out;
+    }
+
+    /**
+     * Word-wraps one lore line to {@link #LORE_WIDTH} visible
+     * characters, carrying the active § formatting onto
+     * continuation lines. Blank lines and short lines pass
+     * through unchanged; a single word longer than the width
+     * is kept whole rather than cut mid-word.
+     */
+    static List<String> wrapLine(String line) {
+        if (line == null || line.isBlank()
+                || visibleLength(line) <= LORE_WIDTH)
+            return List.of(line == null ? "" : line);
+        List<String> out = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int currentVisible = 0;
+        for (String word : line.split(" ")) {
+            int wordVisible = visibleLength(word);
+            if (currentVisible > 0
+                    && currentVisible + 1 + wordVisible
+                            > LORE_WIDTH) {
+                out.add(current.toString());
+                current = new StringBuilder(
+                        activeFormat(out.get(out.size() - 1)));
+                currentVisible = 0;
+            }
+            if (currentVisible > 0) {
+                current.append(' ');
+                currentVisible++;
+            }
+            current.append(word);
+            currentVisible += wordVisible;
+        }
+        if (currentVisible > 0 || out.isEmpty())
+            out.add(current.toString());
+        return out;
+    }
+
+    /** Visible length: § color/format codes do not count. */
+    static int visibleLength(String text) {
+        int length = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == '§' && i + 1 < text.length())
+                i++;
+            else
+                length++;
+        }
+        return length;
+    }
+
+    /** § formatting still active at the end of a line. */
+    private static String activeFormat(String line) {
+        String color = "";
+        StringBuilder formats = new StringBuilder();
+        for (int i = 0; i + 1 < line.length(); i++) {
+            if (line.charAt(i) != '§') continue;
+            char code = Character.toLowerCase(line.charAt(++i));
+            if ((code >= '0' && code <= '9')
+                    || (code >= 'a' && code <= 'f')) {
+                color = "§" + code;
+                formats.setLength(0);
+            } else if (code == 'r') {
+                color = "";
+                formats.setLength(0);
+            } else if (code >= 'k' && code <= 'o') {
+                formats.append('§').append(code);
+            }
+        }
+        return color + formats;
     }
 
     // ---- Bedrock forms: archive layout/icons ----
@@ -824,10 +909,11 @@ final class BedwarsShop implements Listener {
             });
         }
         buttons.add(MinigamesLang.plain(lang.tr("upgrade.traps"))
-                + "\n" + MinigamesLang.plain(
-                        lang.tr("upgrade.traps-lore-1")) + " "
-                + MinigamesLang.plain(
-                        lang.tr("upgrade.traps-lore-2")));
+                + "\n" + String.join("\n", wrapLine(
+                        MinigamesLang.plain(lang.tr(
+                                "upgrade.traps-lore-1")) + " "
+                        + MinigamesLang.plain(lang.tr(
+                                "upgrade.traps-lore-2")))));
         icons.add("textures/items/leather.png");
         actions.add(() -> openTrapsForm(player));
         String content = lang.tr("upgrade.currency-line",
@@ -856,7 +942,9 @@ final class BedwarsShop implements Listener {
                         .replace('_', '-'));
         if (!desc.startsWith("upgrade.desc-"))
             for (String line : desc.split("\\n"))
-                label.append("\n").append(MinigamesLang.plain(line));
+                for (String wrapped : wrapLine(
+                        MinigamesLang.plain(line)))
+                    label.append("\n").append(wrapped);
         label.append("\n").append(MinigamesLang.plain(lang.tr(
                 "upgrade.level", "level", Integer.toString(level),
                 "max", Integer.toString(def.maxLevel()))));
@@ -877,8 +965,9 @@ final class BedwarsShop implements Listener {
             String desc = lang.tr("upgrade.desc-" + trap.id);
             if (!desc.startsWith("upgrade.desc-"))
                 for (String line : desc.split("\\n"))
-                    label.append("\n")
-                            .append(MinigamesLang.plain(line));
+                    for (String wrapped : wrapLine(
+                            MinigamesLang.plain(line)))
+                        label.append("\n").append(wrapped);
             label.append("\n").append(MinigamesLang.plain(priceLine(
                     host.trapPrice(player),
                     MatchRules.Currency.DIAMOND)));

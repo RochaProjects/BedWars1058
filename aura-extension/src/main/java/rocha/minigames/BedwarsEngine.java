@@ -37,6 +37,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -278,6 +279,10 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
                     id -> new Match(newMatchId(def), def));
             if (match.world == null)
                 match.world = service.ensureWorld(def.worldName());
+            // Arena gamerules from its yml (reference Arena.init)
+            // before anyone plays in the world; deduped inside.
+            if (match.world != null)
+                service.applyWorldRules(match.world);
         }
         matches.keySet().retainAll(config.arenas().stream()
                 .map(ArenaDef::id).toList());
@@ -1806,8 +1811,36 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         boolean alt = (System.currentTimeMillis() / 1000) % 2 == 0;
         String titleKey = alt ? "sidebar.bedwars-title"
                 : "sidebar.bedwars-title-alt";
+        // Bedrock gets only the reference chips (waiting count,
+        // or kills/bed glyphs/timer/team square); the Java
+        // sidebar above is unchanged.
+        List<String> bedrock = bedrockLines(match, member);
         return SidebarContent.of(lang.raw("pt-BR", titleKey),
-                lang.raw("en-US", titleKey), pt, en);
+                lang.raw("en-US", titleKey), pt, en)
+                .withBedrockObjective("rocha.bedwars/ui", "rocha.bedwars/ui")
+                .withBedrockLines(bedrock, bedrock);
+    }
+
+    /** Reference BedrockSidebarHud chips for this match state. */
+    private List<String> bedrockLines(Match match, Member member) {
+        if (match.state == State.WAITING)
+            return BedrockSidebar.waiting(match.members.size(),
+                    match.def.capacity());
+        List<BedrockSidebar.TeamBed> beds = new ArrayList<>();
+        for (Team team : match.teams)
+            beds.add(new BedrockSidebar.TeamBed(
+                    team.def.colorName(), team.bedAlive));
+        String timer = switch (match.state) {
+            case COUNTDOWN -> Integer.toString(match.countdown);
+            case RUNNING -> nextEvent(match)[1];
+            case ENDING -> String.format("%d:%02d",
+                    Math.max(0, match.endCountdown) / 60,
+                    Math.max(0, match.endCountdown) % 60);
+            case WAITING -> "";
+        };
+        return BedrockSidebar.match(member.matchKills, beds, timer,
+                match.teams.get(member.team).def.colorName(),
+                member.spectator);
     }
 
     private void addBoth(List<String> pt, List<String> en,
@@ -2399,6 +2432,23 @@ final class BedwarsEngine implements Listener, BedwarsShop.Host {
         return match != null && match.state == State.RUNNING
                 && member != null && member.alive && !member.spectator
                 && member.respawnSeconds == 0;
+    }
+
+    /**
+     * HungerWeatherSpawn.onItemSpawn restored: items do not
+     * spawn in an arena world outside the running match
+     * (generators/death currency only drop while RUNNING).
+     */
+    @EventHandler(priority = EventPriority.HIGH,
+            ignoreCancelled = true)
+    public void onItemSpawn(ItemSpawnEvent event) {
+        World world = event.getEntity().getWorld();
+        for (Match match : matches.values())
+            if (Worlds.matches(world, match.def.worldName())) {
+                if (match.state != State.RUNNING)
+                    event.setCancelled(true);
+                return;
+            }
     }
 
     @EventHandler(priority = EventPriority.HIGH)

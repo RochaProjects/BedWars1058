@@ -27,6 +27,7 @@ public record ArenaDef(String id, String displayName, String worldName,
                        List<MinigamesConfig.Point> diamond,
                        List<MinigamesConfig.Point> emerald,
                        int yKillHeight, int maxBuildY,
+                       List<String> gameRules,
                        boolean generated) {
 
     public record TeamDef(String id, String colorName,
@@ -109,7 +110,12 @@ public record ArenaDef(String id, String displayName, String worldName,
                 points(yaml.getStringList("generator.Diamond")),
                 points(yaml.getStringList("generator.Emerald")),
                 yaml.getInt("y-kill-height", -64),
-                yaml.getInt("max-build-y", 320), false);
+                yaml.getInt("max-build-y", 320),
+                // Raw "name:value" game-rules of the arena yml;
+                // WorldRules falls back to the reference
+                // defaults when the list is absent/empty.
+                List.copyOf(yaml.getStringList("game-rules")),
+                false);
     }
 
     private static final List<String> TEAM_ORDER = List.of(

@@ -22,6 +22,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -33,6 +34,8 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.weather.WeatherChangeEvent;
+import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -101,6 +104,11 @@ public final class MinigameService implements Listener {
     private final Map<UUID, Long> lastLobbyItemClick =
             new ConcurrentHashMap<>();
     private MinigamesMenu menu;
+    /** World-rule signatures already applied (world|kind|rules),
+     *  so entry paths never re-apply or re-log; a world reload
+     *  clears its signature in onWorldLoad. */
+    private final java.util.Set<String> appliedWorldRules =
+            ConcurrentHashMap.newKeySet();
 
     public MinigameService(ExtensionContext context, MinigamesLang lang,
                            MinigamesConfig config, PlayerDataStore data,
@@ -818,8 +826,13 @@ public final class MinigameService implements Listener {
         boolean alt = (System.currentTimeMillis() / 1000) % 2 == 0;
         String titleKey = alt ? "sidebar.bedwars-title"
                 : "sidebar.bedwars-title-alt";
+        // Bedrock lobby2 is the level chip only (reference
+        // BedrockSidebarHud); Java keeps the full sidebar above.
+        List<String> bedrock = BedrockSidebar.lobby(stats.level());
         return SidebarContent.of(lang.raw("pt-BR", titleKey),
-                lang.raw("en-US", titleKey), pt, en);
+                lang.raw("en-US", titleKey), pt, en)
+                .withBedrockObjective("rocha.bedwars/ui", "rocha.bedwars/ui")
+                .withBedrockLines(bedrock, bedrock);
     }
 
     static String progressBar(float progress) {
@@ -856,6 +869,7 @@ public final class MinigameService implements Listener {
         ensureWorld(config.arenaWorld());
         for (ArenaDef def : config.arenas())
             ensureWorld(def.worldName());
+        applyWorldRules();
         if (!enginesStarted) {
             enginesStarted = true;
             bedwars.start();
@@ -869,8 +883,10 @@ public final class MinigameService implements Listener {
     /**
      * Loads a world that already exists on disk (provisioned pack
      * or owner world, dimension or legacy layout). Absent world =
-     * null and the mode is unavailable PT/EN; no FLAT world, no
-     * platform and no gamerule edits on the owner's world.
+     * null and the mode is unavailable PT/EN; no FLAT world and
+     * no platform is fabricated. Profile worlds do get the
+     * reference gamerules (WorldRules) once loaded: that is the
+     * old engine behaviour, not an edit of survival worlds.
      */
     World ensureWorld(String name) {
         World world = Worlds.resolve(name);
@@ -893,6 +909,44 @@ public final class MinigameService implements Listener {
                 + " falhou ao carregar / failed to load: " + failure);
             return null;
         }
+    }
+
+    /** Reference gamerules on every loaded profile world. */
+    void applyWorldRules() {
+        for (World world : Bukkit.getWorlds())
+            if (isProfileWorld(world)) applyWorldRules(world);
+    }
+
+    /**
+     * Applies WorldRules to one profile world, classified as
+     * lobby2 / BedWars arena / minigames FFA-duel / other
+     * profile world. Idempotent per world+kind+rules signature;
+     * a reload re-applies through onWorldLoad.
+     */
+    void applyWorldRules(World world) {
+        if (world == null || !isProfileWorld(world)) return;
+        WorldRules.Kind kind;
+        List<String> arenaRules = List.of();
+        ArenaDef arena = null;
+        for (ArenaDef def : config.arenas())
+            if (Worlds.matches(world, def.worldName())) {
+                arena = def;
+                break;
+            }
+        if (Worlds.matches(world, config.lobbyWorld()))
+            kind = WorldRules.Kind.LOBBY;
+        else if (arena != null) {
+            kind = WorldRules.Kind.ARENA;
+            arenaRules = arena.gameRules();
+        } else if (Worlds.matches(world, config.arenaWorld()))
+            kind = WorldRules.Kind.MINIGAMES;
+        else
+            kind = WorldRules.Kind.PROFILE;
+        String signature = world.getName() + "|" + kind + "|"
+                + WorldRules.rulesFor(kind, arenaRules);
+        if (!appliedWorldRules.add(signature)) return;
+        WorldRules.apply(world, kind, arenaRules,
+                context.logger());
     }
 
     World ensureWorldRaw(String name) {
@@ -1338,6 +1392,44 @@ public final class MinigameService implements Listener {
                 return;
             if (inProfile(player)) event.setCancelled(true);
         }
+    }
+
+    /** A profile world loading later gets its rules on load,
+     *  like the reference onWorldLoad/applyProfileGamerules. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldLoad(WorldLoadEvent event) {
+        String prefix = event.getWorld().getName() + "|";
+        appliedWorldRules.removeIf(
+                signature -> signature.startsWith(prefix));
+        applyWorldRules(event.getWorld());
+    }
+
+    /**
+     * HungerWeatherSpawn.onCreatureSpawn restored for the whole
+     * profile (lobby2, arena and minigames worlds): natural mob
+     * spawning never happens in a match/lobby; CUSTOM spawns
+     * (shop NPCs, defenders, dragons) stay allowed. The
+     * doMobSpawning gamerule states the same rule, this listener
+     * covers spawns the gamerule does not (eggs, spawners).
+     */
+    @EventHandler(priority = EventPriority.HIGH,
+            ignoreCancelled = true)
+    public void onCreatureSpawn(CreatureSpawnEvent event) {
+        if (event.getSpawnReason()
+                == CreatureSpawnEvent.SpawnReason.CUSTOM)
+            return;
+        if (isProfileWorld(event.getEntity().getWorld()))
+            event.setCancelled(true);
+    }
+
+    /** HungerWeatherSpawn.onWeatherChange: no rain starting in
+     *  a profile world (doWeatherCycle is also off there). */
+    @EventHandler(priority = EventPriority.HIGH,
+            ignoreCancelled = true)
+    public void onWeatherChange(WeatherChangeEvent event) {
+        if (event.toWeatherState()
+                && isProfileWorld(event.getWorld()))
+            event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
